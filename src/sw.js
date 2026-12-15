@@ -5,7 +5,7 @@ const PAGE_CACHE = `fw-pages-${VERSION}`;
 const ASSET_CACHE = 'fw-assets';
 const HASHED = /\.[0-9a-f]{10}\.[a-z0-9]+$/;
 const SCOPE_PATH = new URL('./', location.href).pathname;
-const UNCACHED = [`${SCOPE_PATH}admin/`, `${SCOPE_PATH}api/`];
+const UNCACHED = [`${SCOPE_PATH}api/`];
 const isMedia = (url) => url.startsWith(`${SCOPE_PATH}media/`);
 
 async function precacheAssets() {

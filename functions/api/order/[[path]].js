@@ -3,7 +3,7 @@ import catalogData from '../../../dist/data/catalog.json' with { type: 'json' };
 import { createCatalog, describe, sum } from '../../../src/js/catalog.js';
 import { createI18n } from '../../../src/js/i18n.js';
 import { sameOrigin, withinRate } from '../../_lib/guard.js';
-import { legalText } from '../../../src/components/legal/legal.template.js';
+import { pushOnce } from '../../_lib/odoo-order.js';
 
 const MOLLIE = 'https://api.mollie.com/v2/payments';
 const RESEND = 'https://api.resend.com/emails';
@@ -17,7 +17,6 @@ const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const MOLLIE_LOCALES = { nl: 'nl_BE', en: 'en_GB' };
 const CLOSED = ['failed', 'canceled', 'expired'];
 const RATE = { scope: 'order', limit: 10, seconds: 600 };
-const TERMS_RULE = '—'.repeat(32);
 const IF_PENDING = "EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'pending')";
 
 const catalog = createCatalog(catalogData);
@@ -157,36 +156,6 @@ function summaryLines(i18n, order) {
   ];
 }
 
-function customerEmail(order, origin) {
-  const i18n = createI18n(site, order.locale);
-  const t = (key, vars) => i18n.t(`orderEmail.${key}`, vars);
-  const number = orderNumber(order.id);
-  const [from, to] = delivery.weeks;
-  return {
-    to: order.email,
-    reply_to: site.contact.email,
-    subject: t('subject', { number }),
-    text: [
-      t('greeting', { name: order.customer.shipping.name }),
-      t('confirmed', { number }),
-      '',
-      ...summaryLines(i18n, order),
-      '',
-      `${t('deliverTo')}:`,
-      ...addressLines(i18n, order.customer.shipping),
-      t('expected', { from, to }),
-      '',
-      t('questions', { phone: site.contact.phone, email: site.contact.email }),
-      '',
-      t('terms', { url: `${origin}${i18n.url('terms')}` }),
-      '',
-      TERMS_RULE,
-      '',
-      legalText({ site, catalog, i18n, locale: order.locale }, 'terms'),
-    ].join('\n'),
-  };
-}
-
 function shopEmail(order) {
   const i18n = createI18n(site, site.defaultLocale);
   const t = (key, vars) => i18n.t(`orderEmail.${key}`, vars);
@@ -222,41 +191,46 @@ async function send(env, email) {
   if (!response.ok) throw new Error(`Resend ${response.status}`);
 }
 
-async function notifyOnce(env, order, origin) {
+async function notifyOnce(env, order) {
   if (order.status !== 'paid' || order.notified) return;
   const claim = await env.DB.prepare('UPDATE orders SET notified = 1 WHERE id = ?1 AND notified = 0').bind(order.id).run();
   if (!claim.meta.changes) return;
   try {
-    await Promise.all([send(env, shopEmail(order)), send(env, customerEmail(order, origin))]);
+    await send(env, shopEmail(order));
   } catch (error) {
     await env.DB.prepare('UPDATE orders SET notified = 0 WHERE id = ?1').bind(order.id).run();
     throw error;
   }
 }
 
+async function fulfil(env, order) {
+  const failure = (await Promise.allSettled([notifyOnce(env, order), pushOnce(env, order)])).find((result) => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
 async function webhook(request, env) {
   const id = String((await request.formData().catch(() => new FormData())).get('id') ?? '');
   const order = PAYMENT_ID.test(id) && (await load(env.DB, 'payment', id));
-  if (order) await notifyOnce(env, await sync(env, order), originOf(request));
+  if (order) await fulfil(env, await sync(env, order));
   return new Response(null, { status: 200 });
 }
 
-async function status(request, env, id) {
+async function status(env, id, waitUntil) {
   const stored = await load(env.DB, 'id', id);
   if (!stored) return json({ error: 'not found' }, 404);
   const order = await sync(env, stored).catch(() => stored);
-  await notifyOnce(env, order, originOf(request)).catch((error) => console.error(error));
+  waitUntil(fulfil(env, order).catch((error) => console.error(error)));
   return json({ status: order.status, keys: order.status === 'paid' ? order.lines.map((l) => l.key) : [] });
 }
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest({ request, env, params, waitUntil }) {
   const path = [].concat(params.path ?? []);
   const [route = ''] = path;
   try {
     if (path.length > 1) return json({ error: 'not found' }, 404);
     if (route === '' && request.method === 'POST') return await create(request, env);
     if (route === 'webhook' && request.method === 'POST') return await webhook(request, env);
-    if (ORDER_ID.test(route) && request.method === 'GET') return await status(request, env, route);
+    if (ORDER_ID.test(route) && request.method === 'GET') return await status(env, route, waitUntil);
     return json({ error: 'not found' }, 404);
   } catch (error) {
     console.error(error);

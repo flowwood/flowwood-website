@@ -1,0 +1,20 @@
+name: Nightly Odoo sync
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: >-
+          curl --fail-with-body --silent --show-error --max-time 120
+          -X POST -H 'Content-Type: application/json'
+          --data '{"_model": "stock.quant", "_action": "nightly"}'
+          "$ODOO_WEBHOOK_URL"
+        env:
+          ODOO_WEBHOOK_URL: ${{ secrets.ODOO_WEBHOOK_URL }}

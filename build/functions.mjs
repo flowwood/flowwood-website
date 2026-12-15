@@ -129,7 +129,7 @@ async function respond(req) {
   const route = (await routes).map((r) => ({ ...r, params: paramsFor(r.segments, parts) })).find((r) => r.params);
   const handler = route && methodHandler(route.module, req.method);
   if (!handler) return new Response(null, { status: route ? 405 : 404 });
-  return handler({ request: requestOf(req), env: { ...process.env, DB }, params: route.params });
+  return handler({ request: requestOf(req), env: { ...process.env, DB }, params: route.params, waitUntil: (work) => work.catch((error) => console.error(error)) });
 }
 
 await migrate();

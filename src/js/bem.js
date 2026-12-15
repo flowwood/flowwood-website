@@ -27,8 +27,7 @@ const LOADING = {
 };
 const loadingFor = (priority) => (priority === true ? LOADING.lcp : priority === 'low' ? LOADING.offscreen : LOADING.lazy);
 
-export function img(full, { attrs = '', alt = '', priority = false, thumb = false } = {}) {
-  const image = (thumb && full.thumbnail) || full;
+export function img(image, { attrs = '', alt = '', priority = false } = {}) {
   const load = loadingFor(priority);
   const pos = image.position ? ` style="--pos:${esc(image.position)}"` : '';
   return `<img ${attrs} src="${esc(image.src)}" width="${image.width}" height="${image.height}" alt="${esc(alt)}" ${load} decoding="async"${pos}>`;

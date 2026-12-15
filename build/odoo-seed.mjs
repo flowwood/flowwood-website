@@ -1,14 +1,20 @@
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { ATTRIBUTES, CODES, FIELDS, ODOO_LANG, createOdoo } from '../src/js/odoo.js';
+import { createI18n } from '../src/js/i18n.js';
+import { esc } from '../src/js/bem.js';
+import { legalText } from '../src/components/legal/legal.template.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ENV_FILE = process.argv[2] ?? '.dev.vars';
+const { values: options } = parseArgs({ options: { env: { type: 'string', default: '.dev.vars' }, import: { type: 'string' } } });
+const ENV_FILE = options.env;
+const IMPORT_DIR = options.import && resolve(options.import);
 const STOCK_DATABASE = join(ROOT, '.dev.db');
-const readJson = async (path) => JSON.parse(await readFile(join(ROOT, path), 'utf8'));
+const readJson = async (path, root = ROOT) => JSON.parse(await readFile(join(root, path), 'utf8'));
 
 if (existsSync(join(ROOT, ENV_FILE))) process.loadEnvFile(join(ROOT, ENV_FILE));
 const odoo = createOdoo(process.env);
@@ -114,8 +120,8 @@ async function ensureAttribute(name, displayType) {
   return found?.id ?? odoo.create('product.attribute', { name, display_type: displayType, create_variant: 'always' });
 }
 
-async function ensureValue(attribute, name, extra = {}) {
-  const found = await oneOf('product.attribute.value', [['attribute_id', '=', attribute], ['name', '=', name]]);
+async function ensureValue(attribute, name, extra) {
+  const found = await oneOf('product.attribute.value', [['attribute_id', '=', attribute], [FIELDS.code, '=', extra[FIELDS.code]]]);
   if (found) {
     await odoo.write('product.attribute.value', [found.id], extra);
     return found.id;
@@ -141,7 +147,7 @@ async function ensureHeights(attribute, products) {
   return ids;
 }
 
-const imageData = async (image) => image && (await readFile(join(ROOT, 'content/media', image.file))).toString('base64');
+const imageData = async (image) => image && (await readFile(join(IMPORT_DIR, 'media', image.file))).toString('base64');
 
 async function templateValues(product, index, home) {
   return {
@@ -183,11 +189,22 @@ async function attributeLines(product, attributes) {
   return lines;
 }
 
+async function templateValue(template, value) {
+  return oneOf('product.template.attribute.value', [['product_tmpl_id', '=', template], ['product_attribute_value_id', '=', value]]);
+}
+
+async function setFinishOrder(template, product, attributes) {
+  for (const [index, finish] of product.finishes.entries()) {
+    const value = await templateValue(template, attributes.finishIds.get(finish.id));
+    await odoo.write('product.template.attribute.value', [value.id], { sequence: index });
+  }
+}
+
 async function setHeightPrices(template, product, attributes) {
   if (!product.sizing) return;
   for (const [index, height] of product.sizing.heights.entries()) {
-    const value = await oneOf('product.template.attribute.value', [['product_tmpl_id', '=', template], ['product_attribute_value_id', '=', attributes.heightIds.get(height)]]);
-    await odoo.write('product.template.attribute.value', [value.id], { price_extra: index * product.pricing.perSizeStep });
+    const value = await templateValue(template, attributes.heightIds.get(height));
+    await odoo.write('product.template.attribute.value', [value.id], { sequence: index, price_extra: index * product.pricing.perSizeStep });
   }
 }
 
@@ -201,6 +218,7 @@ async function upsertProduct(product, index, home, attributes) {
     id = await odoo.create('product.template', { ...values, attribute_line_ids: await attributeLines(product, attributes) });
   }
   await translate('product.template', id, translatedValues(product));
+  await setFinishOrder(id, product, attributes);
   await setHeightPrices(id, product, attributes);
   return id;
 }
@@ -234,20 +252,69 @@ async function ensureJournal() {
   await odoo.create('account.journal', { name: 'Mollie', code: CODES.journal, type: 'bank' });
 }
 
-async function seed() {
-  const catalog = await readJson('content/catalog.json');
-  const site = await readJson('content/site.json');
-  const products = await Promise.all(catalog.products.map((id) => readJson(`content/products/${id}.json`)));
-  const unlisted = (await readdir(join(ROOT, 'content/products'))).filter((f) => !catalog.products.includes(f.replace(/\.json$/, '')));
+const PRODUCT_TRIGGERS = ['on_create_or_write', 'on_unlink'];
+const WEBHOOK_TRIGGERS = {
+  'product.template': PRODUCT_TRIGGERS,
+  'product.product': PRODUCT_TRIGGERS,
+  'product.attribute.value': PRODUCT_TRIGGERS,
+  'product.template.attribute.value': PRODUCT_TRIGGERS,
+  'stock.quant': ['on_create_or_write'],
+};
+const WEBHOOK_FILTERS = { 'stock.quant': "[('location_id.usage', '=', 'internal')]" };
+const WEBHOOK_WATCHED = { 'stock.quant': ['quantity', 'reserved_quantity'] };
+const fieldIds = async (model, names = []) => (await odoo.searchRead('ir.model.fields', [['model_id', '=', model], ['name', 'in', names]], ['id'])).map((f) => f.id);
+
+async function ensureWebhooks() {
+  const url = process.env.ODOO_WEBHOOK_URL;
+  if (!url) return console.warn('odoo-seed: set ODOO_WEBHOOK_URL to notify the website of product and stock changes');
+  for (const [modelName, triggers] of Object.entries(WEBHOOK_TRIGGERS)) {
+    const model = await oneOf('ir.model', [['model', '=', modelName]]);
+    for (const trigger of triggers) {
+      const name = `Website bijwerken: ${modelName} (${trigger})`;
+      const watched = many(await fieldIds(model.id, WEBHOOK_WATCHED[modelName]));
+      const rule = { name, model_id: model.id, trigger, trigger_field_ids: watched, filter_domain: WEBHOOK_FILTERS[modelName] ?? false, active: true };
+      const found = await oneOf('base.automation', [['name', '=', name], ['active', 'in', [true, false]]], ['action_server_ids']);
+      if (found) {
+        await odoo.write('base.automation', [found.id], rule);
+        await odoo.write('ir.actions.server', found.action_server_ids, { webhook_url: url });
+      } else {
+        await odoo.create('base.automation', { ...rule, action_server_ids: [[0, 0, { name, model_id: model.id, usage: 'base_automation', state: 'webhook', webhook_url: url }]] });
+      }
+    }
+  }
+}
+
+const SOURCE_LANG = 'en_US';
+const paragraphs = (text) => text.split('\n\n').map((p) => esc(p).replaceAll('\n', '<br>'));
+
+async function ensureInvoiceTerms(site, catalog) {
+  const company = (await oneOf('res.company', [])).id;
+  const terms = (locale) => paragraphs(legalText({ site, catalog: { data: catalog }, i18n: createI18n(site, locale), locale }, 'terms'));
+  const [source, ...translated] = Object.entries(ODOO_LANG).sort(([, lang]) => (lang === SOURCE_LANG ? -1 : 1));
+  await odoo.call('ir.config_parameter', 'set_bool', { key: 'account.use_invoice_terms', value: true });
+  await odoo.write('res.company', [company], { terms_type: 'plain', invoice_terms: terms(source[0]).map((p) => `<p>${p}</p>`).join('') }, SOURCE_LANG);
+  const [stored] = await odoo.call('res.company', 'get_field_translations', { ids: [company], field_name: 'invoice_terms', langs: [SOURCE_LANG] });
+  const sources = stored.map((term) => term.source);
+  for (const [locale, lang] of translated) {
+    const target = terms(locale);
+    if (target.length !== sources.length) throw new Error(`odoo-seed: terms in ${locale} have ${target.length} paragraphs, ${SOURCE_LANG} has ${sources.length}`);
+    await odoo.call('res.company', 'update_field_translations', { ids: [company], field_name: 'invoice_terms', translations: { [lang]: Object.fromEntries(sources.map((term, i) => [term, target[i]])) } });
+  }
+}
+
+async function importProducts() {
+  const catalog = await readJson('catalog.json', IMPORT_DIR);
+  const products = await Promise.all(catalog.products.map((id) => readJson(`products/${id}.json`, IMPORT_DIR)));
+  const unlisted = (await readdir(join(IMPORT_DIR, 'products'))).filter((f) => !catalog.products.includes(f.replace(/\.json$/, '')));
   if (unlisted.length) console.warn(`odoo-seed: skipping unlisted ${unlisted.join(', ')}`);
-  await ensureFields();
   const finish = await ensureAttribute(ATTRIBUTES.finish, 'color');
   const height = await ensureAttribute(ATTRIBUTES.height, 'pills');
   const attributes = { finish, height, finishIds: await ensureFinishes(finish, products), heightIds: await ensureHeights(height, products) };
+  const { home } = await readJson('site.json', IMPORT_DIR);
   const stock = readStock();
   const templates = new Map();
   for (const [index, product] of products.entries()) {
-    templates.set(product.id, await upsertProduct(product, index, site.home, attributes));
+    templates.set(product.id, await upsertProduct(product, index, home, attributes));
     await setStock(templates.get(product.id), stock.get(product.id));
     console.log(`odoo-seed: ${product.id}`);
   }
@@ -255,8 +322,17 @@ async function seed() {
     const related = (product.related ?? []).map((id) => templates.get(id)).filter(Boolean);
     await odoo.write('product.template', [templates.get(product.id)], { optional_product_ids: many(related) });
   }
+}
+
+async function seed() {
+  const catalog = await readJson('content/catalog.json');
+  const site = await readJson('content/site.json');
+  await ensureFields();
+  if (IMPORT_DIR) await importProducts();
   await ensureDelivery(catalog.delivery);
   await ensureJournal();
+  await ensureWebhooks();
+  await ensureInvoiceTerms(site, catalog);
 }
 
 await seed();

@@ -349,26 +349,9 @@
         "hero": {
           "type": "object",
           "properties": {
-            "products": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
             "autoplaySeconds": {
               "type": "number",
               "minimum": 2
-            }
-          }
-        },
-        "collection": {
-          "type": "object",
-          "properties": {
-            "products": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
             }
           }
         },

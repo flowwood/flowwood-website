@@ -6,7 +6,6 @@
   "required": [
     "customSize",
     "delivery",
-    "products",
     "collections"
   ],
   "additionalProperties": false,
@@ -154,14 +153,6 @@
         }
       },
       "additionalProperties": false
-    },
-    "products": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/id"
-      },
-      "uniqueItems": true,
-      "description": "Ids of the products in content/products/<id>.json (each one follows model.json), in shop order. Every product file is listed exactly once."
     },
     "collections": {
       "type": "array",

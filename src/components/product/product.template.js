@@ -2,7 +2,7 @@ import { bem, esc, img } from '../../js/bem.js';
 import { productCard } from '../product-card/product-card.template.js';
 import { collection } from '../collection/collection.template.js';
 
-export const images = (p) => [p.image, p.altImage, ...(p.gallery || [])].filter(Boolean);
+export const images = (p) => [p.image, p.altImage].filter(Boolean);
 
 const GRID_SLOTS = 4;
 
@@ -16,7 +16,7 @@ export function product(ctx, p) {
   const b = bem('product');
   const list = images(p);
   const photoLabel = (n) => esc(i18n.t('product.photo', { n, total: list.length }));
-  const photos = list.slice(1).map((image, k) => `<a ${b('thumb', { key: k + 2, cls: 'media' })} href="#${b.id('slide', k + 2)}" aria-label="${photoLabel(k + 2)}">${img(image, { attrs: b('thumb-image', { key: k + 2 }), thumb: true })}</a>`);
+  const photos = list.slice(1).map((image, k) => `<a ${b('thumb', { key: k + 2, cls: 'media' })} href="#${b.id('slide', k + 2)}" aria-label="${photoLabel(k + 2)}">${img(image, { attrs: b('thumb-image', { key: k + 2 }) })}</a>`);
   const texts = notes(ctx, b, p).map(([key, body]) => note(i18n, b, key, body));
   const tiles = fillSlots(texts, photos);
   const from = catalog.isSized(p) ? `<span ${b('from-label')}>${esc(i18n.t('common.from'))}</span> ` : '';
@@ -71,7 +71,7 @@ function fillSlots(texts, photos) {
 }
 
 const reel = (b, list, photoLabel) => `<div ${b('reel')}>${list
-  .map((image, k) => `<a ${b('pick', { key: k + 1, cls: 'media' })} href="#${b.id('slide', k + 1)}" aria-label="${photoLabel(k + 1)}"${k ? '' : ' aria-current="true"'}>${img(image, { attrs: b('pick-image', { key: k + 1 }), thumb: true })}</a>`)
+  .map((image, k) => `<a ${b('pick', { key: k + 1, cls: 'media' })} href="#${b.id('slide', k + 1)}" aria-label="${photoLabel(k + 1)}"${k ? '' : ' aria-current="true"'}>${img(image, { attrs: b('pick-image', { key: k + 1 }) })}</a>`)
   .join('')}</div>`;
 
 function stage(i18n, b, p, list) {

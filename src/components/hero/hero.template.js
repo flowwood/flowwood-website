@@ -59,7 +59,7 @@ export function hero(ctx) {
   const thumbs = products
     .map(
       (p, k) => `<button ${b('thumb', { key: p.id, cls: 'hit' })} type="button" data-index="${k}" aria-label="${t('slide', { name: p.name })}"${k ? '' : ' aria-current="true"'}>
-          ${img(heroPhoto(p), { attrs: b('thumb-image', { key: p.id }), alt: '', thumb: true })}
+          ${img(heroPhoto(p), { attrs: b('thumb-image', { key: p.id }), alt: '' })}
           <span ${b('progress', { key: p.id })}></span>
         </button>`,
     )

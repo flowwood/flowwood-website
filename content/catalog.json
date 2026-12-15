@@ -46,15 +46,6 @@
       }
     ]
   },
-  "products": [
-    "monolith",
-    "facet",
-    "rondo",
-    "ovale",
-    "cleo",
-    "soda-bubbles",
-    "jeanne"
-  ],
   "collections": [
     {
       "id": "dark-oak",

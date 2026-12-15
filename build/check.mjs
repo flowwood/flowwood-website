@@ -25,7 +25,7 @@ const walk = async (dir) => (await readdir(dir, { recursive: true, withFileTypes
 
 const problems = [];
 const files = await walk(DIST);
-const pages = files.filter((f) => f.endsWith('.html') && f !== join(DIST, 'index.html') && !f.startsWith(join(DIST, 'admin')));
+const pages = files.filter((f) => f.endsWith('.html') && f !== join(DIST, 'index.html'));
 
 for (const file of pages) {
   const rel = file.slice(DIST.length);
@@ -89,7 +89,7 @@ for (const line of (await readFile(join(DIST, '_headers'), 'utf8')).split('\n'))
 }
 for (const file of files.filter((f) => f.endsWith('.html'))) {
   const rel = file.slice(DIST.length);
-  const csp = cspByRule[rel.startsWith('/admin/') ? '/admin/*' : '/*'];
+  const csp = cspByRule['/*'];
   const html = await readFile(file, 'utf8');
   if (!csp) problems.push(`${rel}: no Content-Security-Policy in _headers`);
   else for (const [, tag, code] of html.matchAll(INLINE_CODE)) if (!sourcesOf(csp, `${tag}-src`).includes(cspHash(code))) problems.push(`${rel}: inline <${tag}> not allowed by the CSP`);

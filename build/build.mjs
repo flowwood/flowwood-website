@@ -8,9 +8,8 @@ import { gzipSync } from 'node:zlib';
 import { createI18n, LOCALE_STORAGE_KEY } from '../src/js/i18n.js';
 import { createCatalog } from '../src/js/catalog.js';
 import { createValidator } from '../src/js/schema.js';
-import { MAX_IMAGE_EDGE } from '../src/js/cms.js';
 import { layout } from '../src/layout.js';
-import { readProducts } from './products.mjs';
+import { MAX_IMAGE_EDGE, PRODUCT_MEDIA, imageSize, readProducts } from './products.mjs';
 import home from '../src/pages/home.js';
 import shop from '../src/pages/shop.js';
 import about from '../src/pages/about.js';
@@ -27,8 +26,9 @@ const SRC = join(ROOT, 'src');
 const DIST = process.env.DIST || join(ROOT, 'dist');
 const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
 const PAGES = [home, shop, about, cart, contact, checkout, order, terms, privacy, product];
-const PRERENDER_ONLY_PRODUCT_FIELDS = ['gallery', 'materials', 'care', 'availability', 'related', 'heroImage'];
+const PRERENDER_ONLY_PRODUCT_FIELDS = ['materials', 'care', 'availability', 'related', 'heroImage'];
 const MEDIA = join(ROOT, 'content/media');
+const PRODUCT_MEDIA_URL = '/media/products/';
 const PRELOADED_FONTS = ['/fonts/jost.woff2', '/fonts/ibm-plex-sans.woff2'];
 const IMMUTABLE_PATHS = ['/js/*', '/components/*', '/data/*', '/fonts/*', '/media/*'];
 const posix = (p) => p.split(sep).join('/');
@@ -73,36 +73,33 @@ async function readStock() {
 function withStock(catalog, stock) {
   const ids = new Set(catalog.products.map((p) => p.id));
   const unknown = [...stock.keys()].filter((id) => !ids.has(id));
-  if (unknown.length) throw new Error(`stock: row(s) for unknown product(s) ${unknown.join(', ')}`);
+  if (unknown.length) console.warn(`stock: ignoring row(s) for product(s) not online: ${unknown.join(', ')}`);
   return { ...catalog, products: catalog.products.map((p) => ({ ...p, stock: stock.get(p.id) ?? null })) };
 }
 
-const site = await readJson('content/site.json');
+const siteSource = await readJson('content/site.json');
+const odoo = await readProducts();
+const site = withHome(siteSource, odoo.home);
 const ORIGIN = (process.env.SITE_ORIGIN || site.origin).replace(/\/+$/, '');
 const atBase = (path) => `${BASE}${path}`;
 const withoutBase = (url) => url.slice(BASE.length);
 const catalogSource = await readJson('content/catalog.json');
 const LOCALES = Object.keys(site.locales);
 
-async function mediaImage(file, position) {
-  const src = `/media/${file}`;
-  return { src, ...(await imageSize(src)), ...(position && { position }) };
+function withHome(site, home) {
+  return { ...site, home: { ...site.home, hero: { ...site.home.hero, products: home.hero }, collection: { products: home.collection } } };
 }
 
-async function resolveImage({ file, position, thumbnail }) {
-  const image = await mediaImage(file, position);
-  return thumbnail ? { ...image, thumbnail: await mediaImage(thumbnail, position) } : image;
-}
+const resolveImage = ({ file, position }) => ({ src: `${PRODUCT_MEDIA_URL}${file}`, ...(position && { position }) });
 
-async function withResolvedImages(catalog) {
-  const resolveProduct = async (p) => ({
+function withResolvedImages(catalog) {
+  const resolveProduct = (p) => ({
     ...p,
-    image: await resolveImage(p.image),
-    ...(p.altImage && { altImage: await resolveImage(p.altImage) }),
-    ...(p.heroImage && { heroImage: await resolveImage(p.heroImage) }),
-    ...(p.gallery && { gallery: await Promise.all(p.gallery.map(resolveImage)) }),
+    image: resolveImage(p.image),
+    ...(p.altImage && { altImage: resolveImage(p.altImage) }),
+    ...(p.heroImage && { heroImage: resolveImage(p.heroImage) }),
   });
-  return { ...catalog, products: await Promise.all(catalog.products.map(resolveProduct)) };
+  return { ...catalog, products: catalog.products.map(resolveProduct) };
 }
 
 const hashedUrlOf = new Map();
@@ -124,7 +121,7 @@ function validateLocales(node, path) {
 }
 
 async function validateSchemas() {
-  for (const [name, data] of [['site', site], ['catalog', catalogSource]]) {
+  for (const [name, data] of [['site', siteSource], ['catalog', catalogSource]]) {
     const errors = createValidator(await readJson(`content/schema/${name}.schema.json`))(data);
     if (errors.length) throw new Error(`content: ${name}.json\n  ${errors.join('\n  ')}`);
   }
@@ -137,15 +134,15 @@ function validateContent() {
   validateLocales(catalogData.collections, 'catalog.collections');
   for (const page of PAGES) for (const l of LOCALES) if (site.routes[page.route]?.[l] == null) throw new Error(`content: route ${page.route} has no ${l} slug`);
   const ids = new Set(catalogData.products.map((p) => p.id));
-  const refs = [...(site.home.hero.products ?? []), ...(site.home.collection.products ?? []), ...catalogData.collections.flatMap((c) => c.items.map((i) => i.product))];
+  const refs = catalogData.collections.flatMap((c) => c.items.map((i) => i.product));
   for (const r of refs) if (!ids.has(r)) throw new Error(`content: unknown product "${r}"`);
 }
 
-async function writeHashed(publicUrl, body, urls = hashedUrlOf) {
+async function writeHashed(publicUrl, body) {
   const out = hashed(publicUrl, hash(body));
   await mkdir(dirname(join(DIST, out)), { recursive: true });
   await writeFile(join(DIST, out), body);
-  urls.set(publicUrl, atBase(out));
+  hashedUrlOf.set(publicUrl, atBase(out));
   return out;
 }
 
@@ -159,33 +156,10 @@ function mediaImages(node, found = []) {
   return found;
 }
 
-function webpSize(buf) {
-  const chunk = buf.toString('ascii', 12, 16);
-  if (chunk === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
-  if (chunk === 'VP8L') {
-    const bits = buf.readUInt32LE(21);
-    return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 };
-  }
-  if (chunk === 'VP8X') return { width: buf.readUIntLE(24, 3) + 1, height: buf.readUIntLE(27, 3) + 1 };
-}
+const mediaFile = (src) => (src.startsWith(PRODUCT_MEDIA_URL) ? join(PRODUCT_MEDIA, src.slice(PRODUCT_MEDIA_URL.length)) : join(ROOT, 'content', src));
 
-const isJpegFrame = (marker) => marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
-
-function jpegSize(buf) {
-  for (let at = 2; at + 9 < buf.length; at += 2 + buf.readUInt16BE(at + 2)) {
-    if (buf[at] !== 0xff) return;
-    if (isJpegFrame(buf[at + 1])) return { height: buf.readUInt16BE(at + 5), width: buf.readUInt16BE(at + 7) };
-  }
-}
-
-function svgSize(text) {
-  const box = text.match(/<svg[^>]*\sviewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/);
-  if (box) return { width: Math.round(+box[1]), height: Math.round(+box[2]) };
-}
-
-async function imageSize(src) {
-  const buf = await readFile(join(ROOT, 'content', src));
-  const size = src.endsWith('.webp') ? webpSize(buf) : src.endsWith('.jpg') ? jpegSize(buf) : svgSize(buf.toString('utf8'));
+async function mediaSize(src) {
+  const size = imageSize(await readFile(mediaFile(src)), src.split('.').pop());
   if (!size) throw new Error(`content: ${src} is not a readable ${src.split('.').pop()} image`);
   if (!src.endsWith('.svg') && Math.max(size.width, size.height) > MAX_IMAGE_EDGE) throw new Error(`content: ${src} is ${size.width}×${size.height}, over ${MAX_IMAGE_EDGE}px`);
   return size;
@@ -193,17 +167,17 @@ async function imageSize(src) {
 
 async function measureMedia(images) {
   const sizes = new Map();
-  for (const src of new Set(images.map((i) => i.src))) sizes.set(src, await imageSize(src));
+  for (const src of new Set(images.map((i) => i.src))) sizes.set(src, await mediaSize(src));
   for (const image of images) Object.assign(image, sizes.get(image.src));
   return [...sizes.keys()];
 }
 
-const catalogData = await withResolvedImages({ ...catalogSource, products: await readProducts(ROOT) });
+const catalogData = withResolvedImages({ ...catalogSource, products: odoo.products });
 
 async function hashStaticAssets() {
   for (const f of await walk(join(SRC, 'fonts'))) await emit(f, `/fonts/${posix(relative(join(SRC, 'fonts'), f))}`);
   const used = await measureMedia(mediaImages([site, catalogData]));
-  for (const src of used) await emit(join(ROOT, 'content', src), src);
+  for (const src of used) await emit(mediaFile(src), src);
   const unused = (await walk(MEDIA)).map((f) => `/media/${posix(relative(MEDIA, f))}`).filter((u) => !used.includes(u));
   if (unused.length) console.warn(`unused media (not shipped): ${unused.join(', ')}`);
 }
@@ -251,7 +225,7 @@ function importClosure(urls) {
 const isComponentEntry = (u) => /^\/components\/([a-z0-9-]+)\/\1\.js$/.test(u);
 
 async function hashBrowserJs() {
-  const dirs = ['js', 'components', 'pages', 'admin'];
+  const dirs = ['js', 'components', 'pages'];
   const sources = [...(await Promise.all(dirs.map((d) => walk(join(SRC, d))))).flat(), join(SRC, 'layout.js')].filter((f) => f.endsWith('.js'));
   for (const f of sources) browserSourceOf.set(`/${posix(relative(SRC, f))}`, await readFile(f, 'utf8'));
   const entries = ['/js/app.js', ...[...browserSourceOf.keys()].filter(isComponentEntry)];
@@ -366,7 +340,7 @@ const UNUSED_FEATURES = ['accelerometer', 'bluetooth', 'camera', 'display-captur
 
 async function inlineCodeHashes() {
   const hashes = { script: new Set(), style: new Set() };
-  const pages = (await walk(DIST)).filter((f) => f.endsWith('.html') && !f.startsWith(join(DIST, 'admin')));
+  const pages = (await walk(DIST)).filter((f) => f.endsWith('.html'));
   for (const f of pages) for (const [, tag, code] of (await readFile(f, 'utf8')).matchAll(INLINE_CODE)) hashes[tag].add(cspHash(code));
   return { script: [...hashes.script].sort().join(' '), style: [...hashes.style].sort().join(' ') };
 }
@@ -388,9 +362,8 @@ async function publicCsp() {
   ].join('; ');
 }
 
-async function writeHeaders(adminCsp) {
+async function writeHeaders() {
   const immutable = '  Cache-Control: public, max-age=31536000, immutable';
-  const admin = adminCsp ? ['/admin/*', '  Cache-Control: no-store', '  X-Robots-Tag: noindex', '  ! Content-Security-Policy', `  Content-Security-Policy: ${adminCsp}`] : [];
   await writeFile(
     join(DIST, '_headers'),
     [
@@ -404,33 +377,12 @@ async function writeHeaders(adminCsp) {
       ...IMMUTABLE_PATHS.flatMap((p) => [p, immutable]),
       '/sw.js',
       '  Cache-Control: no-cache',
-      ...admin,
       '',
     ].join('\n'),
   );
 }
 
 const cspHash = (text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
-
-async function previewCss() {
-  const blocks = (await readdir(join(SRC, 'components'), { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
-  const styles = await Promise.all(['base', ...blocks.sort()].map(blockCss));
-  return styles.join('') + minifyCss(await readFile(join(SRC, 'admin/preview.css'), 'utf8'));
-}
-
-async function emitAdmin() {
-  await mkdir(join(DIST, 'admin'), { recursive: true });
-  const adminUrlOf = new Map();
-  for (const u of importClosure(['/admin/admin.js'])) if (!hashedUrlOf.has(u)) await writeHashed(u, await readFile(join(SRC, u)), adminUrlOf);
-  const urls = new Map([...hashedUrlOf, ...adminUrlOf]);
-  const map = JSON.stringify({ imports: Object.fromEntries([...urls].filter(([u]) => u.endsWith('.js')).map(([u, url]) => [atBase(u), url])) });
-  const css = (await blockCss('base')) + minifyCss(await readFile(join(SRC, 'admin/admin.css'), 'utf8'));
-  await writeFile(join(DIST, 'admin/preview.css'), await previewCss());
-  const head = `<style>${css}</style><script type="importmap">${map}</script><script type="module" src="${urls.get('/admin/admin.js')}"></script>`;
-  const html = (await readFile(join(SRC, 'admin/index.html'), 'utf8')).replace('<!--head-->', head);
-  await writeFile(join(DIST, 'admin/index.html'), html);
-  return `default-src 'self'; script-src 'self' ${cspHash(map)}; style-src 'self' ${cspHash(css)}; style-src-attr 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
-}
 
 function printReport() {
   const pad = (s, n) => String(s).padStart(n);
@@ -453,6 +405,5 @@ const catalog = createCatalog(catalogContent);
 await renderAllPages();
 await writeRootRedirect();
 const version = await writeServiceWorker();
-const adminCsp = process.env.ADMIN ? await emitAdmin() : null;
-await writeHeaders(adminCsp);
+await writeHeaders();
 printReport();

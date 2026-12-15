@@ -13,41 +13,40 @@ not yet against Mollie itself.
 - [ ] Verify `flowwood.be` in Resend (SPF/DKIM) so `website@flowwood.be` can send; `RESEND_API_KEY` on the project.
 - [ ] Test end to end on a preview deploy with the Mollie test key: paid, failed, canceled, expired, sold out mid-checkout,
       both emails.
-- [ ] The customer email links the terms; decide whether the confirmation must carry the terms and withdrawal form
-      as an attachment (durable medium).
+- [ ] The customer now gets only Odoo's invoice email (terms printed on the invoice). Check the withdrawal form is
+      covered (durable medium).
 - [ ] An order whose Function dies between reserving stock and creating the payment stays `pending` with stock held.
       Rare; release such orders (pending, no `payment`, older than an hour) by hand or from a scheduled Worker.
-- [ ] Orders view in the admin (today: the shop email and the Mollie dashboard). Refunds happen in the Mollie dashboard
-      and do not return stock.
+- [ ] Refunds: credit note in Odoo and refund in Mollie are separate; the return brings stock back through the webhook.
 - [ ] Turnstile on checkout if bots start reserving stock; today the order POST has the Origin check and 10 per IP per
       10 minutes.
 
+## Odoo go-live
+
+- [ ] Odoo Online on the Custom plan (JSON-2 API and custom fields); Belgian company, nl_BE + en_US, prices tax included,
+      a company email address (Odoo sends the invoices from it; mind the daily email limit of the plan).
+- [ ] API key of an existing user (no extra seat). Repo secrets ODOO_URL, ODOO_DB, ODOO_API_KEY, ODOO_WEBHOOK_URL; Pages
+      secrets ODOO_URL, ODOO_DB, ODOO_API_KEY, ODOO_WEBHOOK_TOKEN, GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_REPO (the App
+      needs Actions: write).
+- [ ] Apply `0004_orders_odoo.sql` remotely, then `node build/odoo-seed.mjs --env <prod env file> --import <dir>/content`
+      after `git archive 35f2acc content | tar -x -C <dir>` (products from the last git layout). Then set real stock in Odoo.
+- [ ] Test on a preview deploy: product edit → rebuild; stock change → D1; paid Mollie test order → sale order, paid
+      invoice, invoice email.
+
 ## Stock
 
-Stock lives in the D1 table `stock` (`migrations/0001_stock.sql`). A product without a row is made to order; a row
-makes it limited, `quantity` 0 is sold out. The build reads the table and prerenders it, so a change shows only
-after the next deploy.
-
-- [ ] Rebuild after a stock change. For now by hand: `gh workflow run pages.yml && gh workflow run cloudflare.yml`.
-      Until then a product page can show stock that is gone; the order Function refuses the order and says what is left.
-      Later the order Function and the admin trigger it (`workflow_dispatch` via the GitHub App) when a product sells
-      out or its count is edited.
-- [ ] Edit stock in the CMS admin: toggle "limited stock" (insert/delete the row) and set the quantity
-      (needs a D1 binding on `functions/api/cms` and a local D1 copy for `npm run dev`, so testing never touches real stock).
+- [ ] Every product event from Odoo triggers a rebuild (a bulk edit sends dozens); `cancel-in-progress` keeps one build,
+      but each event still asks GitHub for a token. Debounce in D1 if this gets noisy.
+- [ ] Pages show the stock of the last build; only crossing 0 rebuilds. The order Function still refuses an oversell.
 - [ ] Carts above stock: a visitor who already holds more than is left keeps the excess (only "+" is disabled).
       Clamp or flag those lines in the cart and at checkout.
-- [ ] Carts holding a product or finish that no longer exists: `catalog.product(id)` returns undefined and
-      `price()`/`lineKey()` fail on it. Drop such lines and say so.
-- [ ] Stock is per product, across every finish and size, custom sizes included. Decide whether sized products
-      need stock per finish or per size, and whether a custom size (made to order) should count against stock.
+- [ ] Carts holding a product or finish that no longer exists (taken offline in Odoo, or a finish code changed):
+      `catalog.product(id)` returns undefined and `price()`/`lineKey()` fail on it. Drop such lines and say so.
+- [ ] Stock is per product, across every finish and size, custom sizes included (Odoo counts per variant; the site sums).
+      Decide whether sized products need stock per finish or per size.
+- [ ] A custom size is booked in Odoo on the finish's first height variant, with the size in the line description.
+- [ ] "You may also like" follows shop order: Odoo's optional products keep no order of their own.
 - [ ] Give the build its own read-only D1 token instead of the deploy token.
-
-## CMS admin
-
-- [ ] Enable Cloudflare Zero Trust (dashboard), then an Access application for `/admin*` and `/api/cms*`
-      (and `*.flowwood-website.pages.dev`) with an allow-list of editor emails.
-- [ ] Cloudflare Pages secrets: GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8), GITHUB_REPO, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD.
-- [ ] On a failed build after a CMS commit, open an issue for the owner (`if: failure()` step).
 
 ## Abuse protection
 

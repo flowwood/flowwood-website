@@ -207,21 +207,7 @@
   },
   "home": {
     "hero": {
-      "products": [
-        "monolith",
-        "facet",
-        "rondo",
-        "ovale"
-      ],
       "autoplaySeconds": 6
-    },
-    "collection": {
-      "products": [
-        "monolith",
-        "facet",
-        "rondo",
-        "ovale"
-      ]
     },
     "brandImage": {
       "src": "/media/image3.webp",
@@ -1708,21 +1694,9 @@
       }
     },
     "orderEmail": {
-      "subject": {
-        "en": "Your Flowwood order {number}",
-        "nl": "Je Flowwood-bestelling {number}"
-      },
       "shopSubject": {
         "en": "New order {number}: {name}",
         "nl": "Nieuwe bestelling {number}: {name}"
-      },
-      "greeting": {
-        "en": "Hi {name},",
-        "nl": "Dag {name},"
-      },
-      "confirmed": {
-        "en": "Thank you for your order. We received your payment and hereby confirm order {number}.",
-        "nl": "Bedankt voor je bestelling. We ontvingen je betaling en bevestigen hierbij bestelling {number}."
       },
       "delivery": {
         "en": "Delivery",
@@ -1747,18 +1721,6 @@
       "notes": {
         "en": "Notes",
         "nl": "Opmerkingen"
-      },
-      "expected": {
-        "en": "We make your pieces to order. Expected delivery: in {from} to {to} weeks.",
-        "nl": "We maken je stukken op bestelling. Verwachte levering: binnen {from} tot {to} weken."
-      },
-      "terms": {
-        "en": "Below are our terms and conditions, with the model withdrawal form at the end. Please keep this email. You can also read them at {url}.",
-        "nl": "Hieronder vind je onze algemene voorwaarden, met onderaan het modelformulier voor herroeping. Bewaar deze e-mail goed. Je leest ze ook op {url}."
-      },
-      "questions": {
-        "en": "Questions? Reply to this email, call {phone} or write to {email}.",
-        "nl": "Vragen? Beantwoord deze mail, bel {phone} of schrijf naar {email}."
       }
     }
   }

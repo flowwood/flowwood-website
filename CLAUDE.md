@@ -25,7 +25,8 @@ locally the same values sit in the gitignored `.cloudflare.env`.
 ## How it works
 
 ```
-content/*.json ──► build/build.mjs ──► dist/{locale}/{slug}/index.html   (prerendered, CSS inlined)
+Odoo products + content/*.json ──► build/build.mjs ──► dist/{locale}/{slug}/index.html   (prerendered, CSS inlined)
+Odoo change ──► automation rule webhook ──► /api/odoo/webhook ──► D1 stock sync + workflow_dispatch (rebuild)
                    (GitHub Actions: `npm run check` with BASE_PATH, then deploy `dist/` to Pages)
 browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router takes over navigation
 ```
@@ -33,11 +34,27 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
 * **Prerender at build time.** Page templates turn the JSON into finished HTML for every
   locale × page. Web components only *enhance* that HTML with behaviour; they never render the first
   view, except for the cart grid, the checkout order summary, the order status and the custom-size dialog, whose content depends on client state.
-* **Stock.** The D1 database `flowwood` (table `stock`, schema in `migrations/`) is the only source of stock. The build
-  reads it through the D1 REST API (`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`, locally from `.cloudflare.env`; in CI the
-  build fails without them, a local build without them treats every product as made to order) and sets `stock` on every product: `null` (no row) is made to order, a number is limited,
-  `0` is sold out. Templates prerender it and `<fw-cart-control data-stock>` caps the cart per product; pages never
-  fetch it. A stock change goes live on the next deploy. Open work is in `TODO.md`.
+* **Odoo is the back office.** Products, stock, customers, sale orders and invoices live in Odoo (Odoo Online, Custom
+  plan: the JSON-2 API and custom fields need it; locally Odoo 20 Community from `docker-compose.odoo.yml`). No custom
+  Python in Odoo: only configuration records (custom `x_fw_*` fields, a "Website" tab on the product form, automation
+  rules), all written by `build/odoo-seed.mjs`. `src/js/odoo.js` holds the JSON-2 client and every Odoo name the site
+  relies on (`FIELDS`, `ATTRIBUTES`, `CODES`). Credentials: `ODOO_URL`, `ODOO_DB`, `ODOO_API_KEY` (`.cloudflare.env` for
+  the build, `.dev.vars` for Functions, repo and Pages secrets in production).
+* **Products.** `build/products.mjs` reads every product template with `x_fw_online` (shop order = `sequence`, id =
+  internal reference `default_code`), maps it to the shape `model.json` describes and validates it, so a bad edit in Odoo
+  fails the build instead of the page. Finishes are the "Afwerking" attribute (stable id = `x_fw_code` on the value, swatch
+  = its colour), heights the "Hoogte" attribute (surcharge = price extra, must be index × step), related products the
+  optional products, home hero / "new in the collection" the `x_fw_home_hero`/`x_fw_home_new` flags. Images are downloaded
+  into `.cache/products/` and shipped under `/media/products/`. Without Odoo credentials the build fails.
+* **Rebuild.** Odoo automation rules post product and stock changes to `functions/api/odoo/webhook.js`
+  (`?token=ODOO_WEBHOOK_TOKEN`). It answers at once and then syncs stock and, for product changes (or a product whose
+  availability changed), starts `pages.yml` and `cloudflare.yml` through the GitHub App (`functions/_lib/github.js`).
+* **Stock.** Odoo holds stock; the D1 table `stock` (schema in `migrations/`) is the copy the site prerenders and the
+  checkout lock. No row is made to order (template not storable), a number is limited, `0` is sold out. The webhook sets
+  each row to Odoo's free quantity (summed over variants) minus what D1 orders still hold (pending, or paid and not yet in
+  Odoo). The build reads D1 through the REST API (`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`; a local build without
+  them treats every product as made to order) and `<fw-cart-control data-stock>` caps the cart per product; pages never
+  fetch it. `.github/workflows/odoo-sync.yml` resyncs nightly and retries paid orders not yet in Odoo.
 * **Orders.** `<fw-checkout>` posts the cart keys and form values to `/api/order` (`functions/api/order/[[path]].js`),
   which is the authority: it re-prices every line from `dist/data/catalog.json` (the browser catalog, written by the build
   and bundled into the Function), validates the details against `site.limits` and the delivery countries, and in one D1
@@ -45,8 +62,11 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   on `stock` makes an oversold line fail the batch, so nothing is reserved and the answer is 409 with what is left. It then
   creates a Mollie payment and the browser goes to Mollie's checkout. Mollie returns the visitor to the `order` page
   (`<fw-order>` polls `/api/order/<id>`, clears the paid lines from the cart) and calls `/api/order/webhook`; both read the
-  payment from Mollie, mark the order paid or release its stock (only while it is still pending), and send the shop and
-  customer emails once (`notified`).
+  payment from Mollie, mark the order paid or release its stock (only while it is still pending). A paid order then, once
+  each: emails the shop (`notified`, Resend) and goes into Odoo (`odoo`, `functions/_lib/odoo-order.js`): customer, confirmed
+  sale order (`client_order_ref` = order id), posted invoice with the terms, payment in the Mollie journal, and Odoo emails
+  the invoice to the customer. Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook
+  answers 500 and Mollie retries.
 * **Routing.** Every URL is a real file: `/{locale}/{slug}/`, with slugs localised in
   `content/site.json` (`/nl/winkel/`, `/en/shop/`). `src/js/router.js` makes it feel like a SPA: it
   intercepts same-origin links, prefetches on hover, focus or touch, swaps `<body>` in place
@@ -68,20 +88,20 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   browser runs), data modules (`/data/catalog.js`, `/data/site.<locale>.js`) prefetched at idle, a service
   worker that precaches every page (versioned cache, stale-while-revalidate) and the hashed JS, data and fonts
   (one unversioned cache-first cache, so a deploy fetches only what changed and prunes the rest; media is cached
-  on first use; `/admin/` and `/api/` bypass it), hover prefetch, and immutable cache headers (`_headers`, honoured by
+  on first use; `/api/` bypasses it), hover prefetch, and immutable cache headers (`_headers`, honoured by
   Cloudflare Pages; GitHub Pages ignores it).
 
 ## Layout
 
 ```
-model.json         THE product model (JSON Schema): every field a product may have, as the content manager fills it in
+model.json         THE product model (JSON Schema): the shape build/products.mjs maps every Odoo product to and validates
+docker-compose.odoo.yml  local Odoo 20 + Postgres on http://localhost:8069
 content/
   site.json        locales, routes (localised slugs), UI strings, page copy
-  catalog.json     product order (ids), custom-size pricing, collections
-  products/        one file per product, <id>.json, each one follows model.json (the build validates it)
-  media/           images; products reference them by file name, site.json by URI (/media/…)
+  catalog.json     custom-size pricing, delivery, collections (products are referenced by id)
+  media/           site images, referenced by URI (/media/…) from site.json
   schema/          JSON Schemas for site.json and catalog.json: editor hints ($schema in each JSON) and enforced by the
-                   build (src/js/schema.js); products are checked against model.json by build/products.mjs
+                   build (src/js/schema.js)
 src/
   css/base.css     THE base: tokens (+ per-view layout tokens), reset, typography and the shared primitives:
                      .button (--primary --outline --paper --small --icon)  .link  .eyebrow  .figure (prices)
@@ -92,8 +112,8 @@ src/
     bem.js         isomorphic: attribute helper for class/id/data-component (see Naming)
     i18n.js        isomorphic: t(), money(), url() for a locale
     catalog.js     isomorphic: pricing, cart line keys, option labels
-    schema.js      isomorphic: JSON Schema validator (the subset content/schema uses), run by build and admin
-    cms.js         isomorphic: CMS save rules shared by admin, dev server and functions/api/cms (paths, budgets, schema)
+    schema.js      isomorphic: JSON Schema validator (the subset content/schema uses), run by the build
+    odoo.js        isomorphic: Odoo JSON-2 client and the Odoo names the site relies on (build and functions)
     store.js       browser: cart (localStorage, cross-tab), saved checkout details (opt-in) + in-memory product configuration
     router.js      browser: link interception, prefetch, body swap, history, view transitions
     app.js         browser entry: component autoloader, router start, SW registration
@@ -110,37 +130,23 @@ src/
   fonts/           self-hosted woff2 (variable)
 build/
   build.mjs        prerender, hash, import map, inline CSS, SW, _headers, root redirect
-  products.mjs     the product validator: every content/products/*.json against model.json (`make validate-products`)
+  products.mjs     reads products from Odoo, maps them to model.json and validates them (`make validate-products`)
+  odoo-seed.mjs    Odoo configuration as code, safe to rerun: custom fields and views, delivery product, Mollie journal,
+                   automation rule webhooks (ODOO_WEBHOOK_URL), invoice terms. `--import <dir>` also loads products from a
+                   content folder of the old git layout (one-time migration: `git archive 35f2acc content`)
   check.mjs        validates dist/: ids, data-component, BEM, hreflang, budgets
-  serve.mjs        dev server with rebuild-on-change; forwards /api/* (except /api/cms, which it serves itself) to functions.mjs
+  serve.mjs        dev server with rebuild-on-change; forwards /api/* to functions.mjs
   functions.mjs    local Pages Functions runtime for `npm run dev` (port 8788, restarted by `node --watch`): routes
                    `functions/` like Cloudflare, D1 as SQLite in `.dev.db` (migrations applied on start), env from `.dev.vars`;
                    without RESEND_API_KEY it prints emails to the terminal instead of sending them
   dom-audit.js     browser-side audit of the live DOM (paste into Playwright evaluate)
-src/admin/         product editor, built only with ADMIN=1 (`npm run dev`, cloudflare.yml), never for GitHub Pages. Products
-                   only: an overview (every product with a ! and what is missing against model.json plus recommended
-                   PDP fields, filters on those, inline stock, delete) and per product the tabs Basis (name, summary,
-                   sized/fixed), PDP, Winkel (pricing, sizing/dimensions, finishes, stock) and Startpagina (optional:
-                   featured in the hero carousel, with an optional own photo `heroImage`, and/or in "new in the
-                   collection", i.e. site.json → home.hero/collection.products, with order). PDP and Startpagina render
-                   the real product or home page in an iframe (preview.js) from the draft: the product's own texts carry invisible
-                   private-use markers with their JSON path and become contenteditable, its images get a `#cms=<n>` src
-                   fragment and become click-to-replace / drag-to-crop, and empty texts and photos get placeholders.
-                   Deleting a product also removes it from catalog.json, collections, site.json → home and other
-                   products' related, and deletes its stock row. The build emits admin/preview.css.
-content/drafts/    unfinished products (<id>.json, may be incomplete), written by the admin; the build never reads them.
-                   "Online zetten" moves one to content/products/ and appends it to catalog.json → products.
 migrations/        D1 schema for the `flowwood` database (`cf d1 migrations apply <database-id>`)
 functions/
-  api/cms/[[path]].js  the admin's API (Cloudflare Pages only): verifies the Cloudflare Access JWT, reads and commits
-                   content (incl. content/drafts) through a GitHub App, reads and writes stock in D1 (after the commit;
-                   a stock-only save makes no commit) (createCommitOnBranch on main, refused when the edited files moved),
-                   proxies media and Actions status. Env: GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8),
-                   GITHUB_REPO, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD. `npm run dev` serves the same API against the
-                   working tree and stock in `.dev.db` (build/serve.mjs), so the admin runs locally at /admin/ without GitHub,
-                   Access or D1.
+  api/odoo/webhook.js  Odoo automation rules post here (see Rebuild and Stock). Env: ODOO_*, ODOO_WEBHOOK_TOKEN,
+                   GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8), GITHUB_REPO; without the GitHub App it only logs.
   api/order/[[path]].js  orders (Cloudflare Pages only, see Orders): POST /api/order, GET /api/order/<id>, POST
-                   /api/order/webhook (Mollie). Bindings/env: DB (D1 `flowwood`), MOLLIE_API_KEY, RESEND_API_KEY.
+                   /api/order/webhook (Mollie). Bindings/env: DB (D1 `flowwood`), MOLLIE_API_KEY, RESEND_API_KEY, ODOO_* (without them
+                   the Odoo push is skipped with a warning).
   api/contact.js   Cloudflare Pages Function (not run by GitHub Pages): the contact form posts here; it emails site.contact.email via
                    Resend and 303-redirects back to #contact__status--sent or --failed (shown with :target,
                    so the form works without JS; <fw-contact> posts with fetch instead and keeps the text on failure). Secret: RESEND_API_KEY (Cloudflare env, locally in .dev.vars).
@@ -191,22 +197,14 @@ Every block is designed and verified at three viewports. A change is not done un
 ## Content (JSON)
 
 * Translatable values are `{ "en": "…", "nl": "…" }`. The build fails if a locale is missing.
-* **Products follow `model.json`.** It is the contract with the content manager and the source of truth
-  for what a product page, card, cart line and shop entry show: every product-specific fact on those
-  views comes from a model field (or is derived from one, like dimensions from `sizing`). Only shop-wide
-  policy (delivery, returns, custom-size ranges) lives elsewhere. A new product-specific fact means a new
-  optional field in `model.json` first, then the template reads it. Keep `model.json` descriptions
-  written for the content manager.
-* One product per file: `content/products/<id>.json` (file name = `id`), listed in shop order in
-  `catalog.json → products`. The build checks every file against `model.json` and fails on an unlisted,
-  missing or invalid product. The validator in `build/products.mjs` (`modelErrors`) covers only the keywords
-  `model.json` uses; using a new keyword means extending it.
-* Product images: `{ "file": "monolith-1.webp", "position": "50% 60%", "thumbnail": "monolith-1-thumb.webp" }`,
-  file names in `content/media/`. The build resolves them to `{ src, width, height, position, thumbnail }`
-  (size read from the file, WebP, JPEG or SVG `viewBox`; missing files or an edge above 1600px fail the build; only
-  referenced media ships), so templates never see `file`. `img(image, { thumb: true })`
-  shows the thumbnail where a photo is small (photo reel, shop filter, hero thumbs, cart) and falls back to
-  the photo itself.
+* **Products follow `model.json`.** It is the contract between Odoo and the templates: every product-specific fact on a
+  product page, card, cart line and shop entry comes from a model field (or is derived from one, like dimensions from
+  `sizing`). Only shop-wide policy (delivery, returns, custom-size ranges) lives in `catalog.json`. A new product-specific
+  fact means a new optional field in `model.json`, a field in Odoo (`FIELDS` in `src/js/odoo.js`, created by
+  `build/odoo-seed.mjs`), the mapping in `build/products.mjs`, then the template reads it.
+* Product images come from Odoo (main photo = the product image, plus `x_fw_alt_image`/`x_fw_hero_image`, each with a
+  focal point `x_fw_*_position` like "50% 60%"). The build resolves them to `{ src, width, height, position }` (size read
+  from the file: WebP, JPEG, PNG; a main photo above 1600px is fetched at 1024px, another photo above 1600px fails the build).
 * Other images (`site.json`): `{ "src": "/media/<file>", "position": "50% 60%" }`; the build reads `width`/`height`
   from the file and content-hashes it. An absolute `https` URI is used as is and needs `width`/`height` in the JSON.
 * `content/site.json` and `content/catalog.json` stay in canonical form (`JSON.stringify(…, null, 2)` + newline);
@@ -231,10 +229,12 @@ Every block is designed and verified at three viewports. A change is not done un
 * `npm run dev`: build, serve on http://localhost:8080 and rebuild on change, with the Functions running locally
   (see `build/functions.mjs`). For a full order roundtrip put a Mollie test key in `.dev.vars` (`MOLLIE_API_KEY=test_…`):
   checkout goes to Mollie's test checkout, where you pick the outcome, and back to the order page, which reads the
-  status from Mollie (Mollie cannot reach a localhost webhook, so the Function leaves it out there). Stock rows for
-  testing: `sqlite3 .dev.db "INSERT INTO stock VALUES ('monolith', 1)"`.
+  status from Mollie (Mollie cannot reach a localhost webhook, so the Function leaves it out there).
+* Local Odoo: `docker compose -f docker-compose.odoo.yml up -d`, then http://localhost:8069 (admin/admin, database
+  `flowwood`). `node build/odoo-seed.mjs` (re)applies the configuration; with `ODOO_WEBHOOK_URL` in `.dev.vars` pointing to
+  `http://host.docker.internal:8788/api/odoo/webhook?token=…`, stock changes in Odoo update `.dev.db` while `npm run dev` runs.
 * `npm run check`: build and validate the output
-* `make validate-products`: check every product file against `model.json` (all problems at once, no build)
+* `make validate-products`: check every Odoo product against `model.json` (all problems at once, no build)
 * `make check`: `make validate-products`, then `npm run check`
 
 ## Agents
