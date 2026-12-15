@@ -71,21 +71,43 @@ export function cartTiles(ctx, { groups, open = '', adding = false }) {
     .map((g, n) => {
       const vars = [1, 2, 4].map((cols, i) => `--c${cols}:${s[i][n][0]};--r${cols}:${s[i][n][1]}`).join(';');
       const style = `${vars};view-transition-name:cart-tile-${g.product.id};view-transition-class:cart-tile`;
+      if (isSoldOut(g)) return soldOutTile(g, style);
       const group = ctx.catalog.isSized(g.product) && (g.lines.length > 1 || open === g.product.id);
       return group ? groupTile(ctx, g, style, open === g.product.id, adding) : singleTile(ctx, g, style);
     })
     .join('');
 }
 
+export const isSoldOut = (g) => g.product.stock === 0;
+
 function frame(g, { style, mods, keys, removeLabel }, inner) {
   const p = g.product;
   const k = p.id;
+  const corner = mods['sold-out']
+    ? `<div ${b('sold-out', { key: k })}>
+    <span ${b('sold-out-label', { key: k, cls: 'eyebrow' })}>${esc(i18n.t('common.soldOut'))}</span>
+    <button ${b('sold-out-remove', { key: k, cls: 'hit' })} type="button" data-remove="${esc(keys)}" aria-label="${esc(removeLabel)}">${t('removeLine')}</button>
+  </div>`
+    : `<button ${b('remove', { key: k, cls: 'button button--icon hit' })} type="button" data-remove="${esc(keys)}" aria-label="${esc(removeLabel)}" title="${t('removeTitle')}"${mods.open ? ' hidden' : ''}>×</button>`;
   return `<article ${b('tile', { key: k, mods })} data-product="${k}" style="${style}">
   <div ${b('media', { key: k, cls: 'media' })}>${img(p.image, { attrs: b('image', { key: k }), alt: p.name })}</div>
   <a ${b('view', { key: k })} href="${productHref(p)}" aria-label="${t('view', { name: p.name })}"></a>
-  <button ${b('remove', { key: k, cls: 'button button--icon hit' })} type="button" data-remove="${esc(keys)}" aria-label="${esc(removeLabel)}" title="${t('removeTitle')}"${mods.open ? ' hidden' : ''}>×</button>
+  ${corner}
   ${inner}
 </article>`;
+}
+
+function soldOutTile(g, style) {
+  const k = g.product.id;
+  const pieces = sum(g.lines, (l) => l.qty);
+  return frame(
+    g,
+    { style, mods: { 'sold-out': true }, keys: g.lines.map((l) => l.key).join(' '), removeLabel: i18n.t('cart.removeSoldOut', { name: g.product.name }) },
+    `<div ${b('price', { key: k })}>
+    <span ${b('line-total', { key: k, cls: 'figure' })}>${esc(i18n.money(sum(g.lines, (l) => l.price * l.qty)))}</span>
+    <span ${b('line-detail', { key: k })}>${esc(i18n.pieces(pieces))}</span>
+  </div>`,
+  );
 }
 
 function singleTile(ctx, g, style) {

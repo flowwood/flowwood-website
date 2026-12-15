@@ -53,8 +53,11 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   checkout lock. No row is made to order (template not storable), a number is limited, `0` is sold out. The webhook sets
   each row to Odoo's free quantity (summed over variants) minus what D1 orders still hold (pending, or paid and not yet in
   Odoo). The build reads D1 through the REST API (`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`; a local build without
-  them treats every product as made to order) and `<fw-cart-control data-stock>` caps the cart per product; pages never
-  fetch it. `.github/workflows/odoo-sync.yml` resyncs nightly and retries paid orders not yet in Odoo.
+  them treats every product as made to order; `npm run dev` sets `STOCK_DB=.dev.db` and bakes the local copy) and
+  `<fw-cart-control data-stock>` caps the cart per product; pages never fetch it. A sold-out product cannot be added; in
+  the cart its tile is greyed with a "sold out" banner and a remove action, and it leaves the subtotal. At checkout it is
+  greyed in the summary and left out of the total; paying while it is in the cart, or a 409 from `/api/order` (stock gone
+  since the build), shows a notice under the pay button that removes the sold-out lines in one go. `.github/workflows/odoo-sync.yml` resyncs nightly and retries paid orders not yet in Odoo.
 * **Orders.** `<fw-checkout>` posts the cart keys and form values to `/api/order` (`functions/api/order/[[path]].js`),
   which is the authority: it re-prices every line from `dist/data/catalog.json` (the browser catalog, written by the build
   and bundled into the Function), validates the details against `site.limits` and the delivery countries, and in one D1

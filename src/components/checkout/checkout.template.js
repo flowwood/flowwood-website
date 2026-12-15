@@ -144,6 +144,10 @@ export function checkout(ctx) {
       <p ${b('payment-body')}><span ${b('lock')} aria-hidden="true"></span>${t('paymentBody')}</p>
       <p ${b('terms')}>${t('terms').replace('{terms}', link('terms', t('termsLink'))).replace('{privacy}', link('privacy', t('privacyLink')))}</p>
       <button ${b('submit', { cls: 'button button--primary' })} type="submit"><span ${b('submit-label')}>${t('submit')} <span ${b('submit-total')} data-total></span></span> <span ${b('submit-icon', { cls: 'button__icon button__icon--accent' })} aria-hidden="true">→</span></button>
+      <div ${b('sold-out')} tabindex="-1" hidden>
+        <p ${b('sold-out-text')}></p>
+        <button ${b('sold-out-remove', { cls: 'button button--outline' })} type="button">${t('removeSoldOut')}</button>
+      </div>
       <p ${b('status')} tabindex="-1" hidden><span ${b('status-text')}>${t('orderFailed')}</span> <a ${b('status-link', { key: 'phone' })} href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a> · <a ${b('status-link', { key: 'email' })} href="mailto:${esc(email)}">${esc(email)}</a></p>
     </div>
   </form>
@@ -155,16 +159,18 @@ export function checkout(ctx) {
 </fw-checkout>`;
 }
 
-export function checkoutLines({ catalog, i18n }, groups) {
+export function checkoutLines({ catalog, i18n }, groups, soldOut) {
   return groups
     .flatMap((g) => g.lines.filter((l) => l.qty > 0).map((l) => ({ p: g.product, l })))
     .map(({ p, l }) => {
       const k = l.key;
       const d = describe(catalog, i18n, l.config);
-      return `<li ${b('line', { key: k })}>
+      const gone = soldOut.has(p.id);
+      return `<li ${b('line', { key: k, mods: { 'sold-out': gone } })}>
       <span ${b('thumb', { key: k, cls: 'media' })}>${img(p.image, { attrs: b('image', { key: k }), alt: '' })}</span>
       <span ${b('line-text', { key: k })}>
         <span ${b('line-name', { key: k, cls: 'product-name' })}>${esc(p.name)}</span>
+        ${gone ? `<span ${b('line-sold-out', { key: k, cls: 'eyebrow' })}>${esc(i18n.t('common.soldOut'))}</span>` : ''}
         <span ${b('line-detail', { key: k })}>${esc(d.finish)} · ${esc(d.size)}</span>
         <span ${b('line-qty', { key: k })}>${l.qty} × ${esc(i18n.money(l.price))}</span>
         ${l.config.custom ? `<span ${b('line-note', { key: k })}>${esc(i18n.t('checkout.noWithdrawal'))}</span>` : ''}

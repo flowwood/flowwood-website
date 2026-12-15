@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -59,7 +60,10 @@ async function d1(path, init = {}) {
 const hasStockCredentials = () => Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID);
 const NO_STOCK = new Map();
 
+const localStock = (file) => new Map(new DatabaseSync(file, { readOnly: true }).prepare('SELECT product, quantity FROM stock').all().map((r) => [r.product, r.quantity]));
+
 async function readStock() {
+  if (process.env.STOCK_DB) return localStock(join(ROOT, process.env.STOCK_DB));
   if (!hasStockCredentials() && !process.env.CI) {
     console.warn('stock: no Cloudflare credentials, building with every product made to order (local only, CI fails)');
     return NO_STOCK;

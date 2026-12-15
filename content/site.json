@@ -1269,6 +1269,10 @@
           "Een shortlist om mee uit te pakken.",
           "Goede dingen, goed gekozen."
         ]
+      },
+      "removeSoldOut": {
+        "en": "Remove {name} (sold out) from your cart",
+        "nl": "Verwijder {name} (uitverkocht) uit je winkelmand"
       }
     },
     "footer": {
@@ -1555,6 +1559,14 @@
       "soldOut": {
         "en": "{name} has just sold out. Remove it from your cart to order the rest.",
         "nl": "{name} is net uitverkocht. Haal het uit je winkelmand om de rest te bestellen."
+      },
+      "soldOutSeveral": {
+        "en": "{names} have just sold out. Remove them from your cart to order the rest.",
+        "nl": "{names} zijn net uitverkocht. Haal ze uit je winkelmand om de rest te bestellen."
+      },
+      "removeSoldOut": {
+        "en": "Remove sold-out items",
+        "nl": "Verwijder uitverkochte stukken"
       }
     },
     "contact": {

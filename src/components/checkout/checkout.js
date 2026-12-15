@@ -133,8 +133,30 @@ customElements.define(
       addEventListener('pageshow', () => (this.$('.checkout__submit').disabled = false), { signal: this.signal });
       this.ctx = await page();
       if (this.signal.aborted) return;
+      this.soldOut = new Set(this.ctx.catalog.data.products.filter((p) => p.stock === 0).map((p) => p.id));
+      this.on('click', '.checkout__sold-out-remove', () => this.clearSoldOut());
       addEventListener('cart:change', () => this.render(), { signal: this.signal });
       this.render();
+    }
+
+    soldOutLines() {
+      return this.ctx.catalog.groups(cart.lines).filter((g) => this.soldOut.has(g.product.id)).flatMap((g) => g.lines);
+    }
+
+    showSoldOut() {
+      const { i18n, catalog } = this.ctx;
+      const names = [...new Set(this.soldOutLines().map((l) => catalog.product(l.config.product).name))];
+      const notice = this.$('.checkout__sold-out');
+      notice.hidden = names.length === 0;
+      if (notice.hidden) return false;
+      this.$('.checkout__sold-out-text').textContent = names.length === 1 ? i18n.t('checkout.soldOut', { name: names[0] }) : i18n.t('checkout.soldOutSeveral', { names: names.join(', ') });
+      return true;
+    }
+
+    clearSoldOut() {
+      cart.remove(...this.soldOutLines().map((l) => l.key));
+      this.$('.checkout__status').hidden = true;
+      this.$('.checkout__submit').focus();
     }
 
     get controls() {
@@ -351,6 +373,7 @@ customElements.define(
     }
 
     async placeOrder() {
+      if (this.showSoldOut()) return this.$('.checkout__sold-out').focus();
       const submit = this.$('.checkout__submit');
       submit.disabled = true;
       submit.ariaBusy = 'true';
@@ -358,7 +381,17 @@ customElements.define(
       if (result?.checkout) return location.assign(result.checkout);
       submit.disabled = false;
       submit.ariaBusy = 'false';
+      if (result?.error === 'stock') return this.stockChanged(result.products);
       this.showStatus(this.failureText(result));
+    }
+
+    stockChanged(products) {
+      for (const { product, left } of products) if (!left) this.soldOut.add(product);
+      this.render();
+      const short = products.filter(({ left }) => left);
+      if (short.length) this.showStatus(this.failureText({ error: 'stock', products: short }));
+      else this.$('.checkout__status').hidden = true;
+      if (this.showSoldOut()) this.$('.checkout__sold-out').focus();
     }
 
     async postOrder() {
@@ -398,11 +431,13 @@ customElements.define(
     render() {
       const { i18n, catalog } = this.ctx;
       const groups = catalog.groups(cart.lines);
-      const lines = groups.flatMap((g) => g.lines).filter((l) => l.qty > 0);
-      for (const el of this.$$('[data-when]')) el.hidden = (el.dataset.when === 'empty') !== (lines.length === 0);
+      const all = groups.flatMap((g) => g.lines).filter((l) => l.qty > 0);
+      const lines = all.filter((l) => !this.soldOut.has(l.config.product));
+      for (const el of this.$$('[data-when]')) el.hidden = (el.dataset.when === 'empty') !== (all.length === 0);
       const subtotal = sum(lines, (l) => l.price * l.qty);
       const total = subtotal + catalog.data.delivery.price;
-      this.$('.checkout__lines').innerHTML = checkoutLines(this.ctx, groups);
+      this.$('.checkout__lines').innerHTML = checkoutLines(this.ctx, groups, this.soldOut);
+      if (!this.$('.checkout__sold-out').hidden) this.showSoldOut();
       this.$('[data-subtotal]').textContent = i18n.money(subtotal);
       this.$$('[data-total]').forEach((el) => (el.textContent = i18n.money(total)));
       this.$('[data-count]').textContent = i18n.pieces(sum(lines, (l) => l.qty));

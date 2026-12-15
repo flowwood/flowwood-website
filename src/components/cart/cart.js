@@ -2,7 +2,7 @@ import { FwElement, page } from '../../js/element.js';
 import { cart, config } from '../../js/store.js';
 import { transition } from '../../js/router.js';
 import { stockLeft, sum } from '../../js/catalog.js';
-import { cartTiles } from './cart.template.js';
+import { cartTiles, isSoldOut } from './cart.template.js';
 import '../cart-control/cart-control.js';
 
 let cheerIndex = 0;
@@ -84,7 +84,8 @@ customElements.define(
 
       const empty = groups.length === 0;
       for (const el of this.$$('[data-when]')) el.hidden = (el.dataset.when === 'empty') !== empty;
-      const lines = groups.flatMap((g) => g.lines);
+      const lines = groups.filter((g) => !isSoldOut(g)).flatMap((g) => g.lines);
+      this.$('.cart__checkout').hidden = lines.length === 0;
       this.$('.cart__subtotal-label').textContent = i18n.t('cart.subtotal', { pieces: i18n.pieces(sum(lines, (l) => l.qty)) });
       this.$('.cart__subtotal-value').textContent = i18n.money(sum(lines, (l) => l.price * l.qty));
 

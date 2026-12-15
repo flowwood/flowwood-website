@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT) || 8080;
 const FUNCTIONS_PORT = Number(process.env.FUNCTIONS_PORT) || 8788;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg' };
 
-const build = () => new Promise((res) => spawn(process.execPath, [join(ROOT, 'build/build.mjs')], { stdio: 'inherit' }).on('exit', res));
+const build = () => new Promise((res) => spawn(process.execPath, [join(ROOT, 'build/build.mjs')], { stdio: 'inherit', env: { ...process.env, STOCK_DB: '.dev.db' } }).on('exit', res));
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
 
 await build();
