@@ -1,0 +1,29 @@
+name: flowwood-odoo
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    volumes:
+      - db:/var/lib/postgresql/data
+
+  odoo:
+    image: odoo:20.0
+    depends_on: [db]
+    ports:
+      - 127.0.0.1:8069:8069
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - filestore:/var/lib/odoo
+
+volumes:
+  db:
+  filestore:
