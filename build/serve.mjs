@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
 import { createServer, request } from 'node:http';
 import { watch } from 'node:fs';
-import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTENT_FILES, SCHEMA_FILES, checkSave, fromBase64 } from '../src/js/cms.js';
+import { CATALOG_FILE, CONTENT_FILES, DRAFTS_DIR, PRODUCTS_DIR, SCHEMA_PATHS, checkSave, fromBase64, listedAfter, stockStatements } from '../src/js/cms.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -23,20 +24,47 @@ const bodyOf = async (req) => {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 };
 
+const jsonFilesIn = async (dir) => (await readdir(join(ROOT, dir)).catch(() => [])).filter((n) => n.endsWith('.json')).map((n) => `${dir}/${n}`);
+const devDatabase = () => new DatabaseSync(join(ROOT, '.dev.db'));
+
+function readStock() {
+  const db = devDatabase();
+  try {
+    return Object.fromEntries(db.prepare('SELECT product, quantity FROM stock').all().map((r) => [r.product, r.quantity]));
+  } finally {
+    db.close();
+  }
+}
+
+function writeStock(stock) {
+  const db = devDatabase();
+  try {
+    for (const { sql, params } of stockStatements(stock)) db.prepare(sql).run(...params);
+  } finally {
+    db.close();
+  }
+}
+
 async function loadContent(res) {
-  const paths = [...CONTENT_FILES, ...Object.values(SCHEMA_FILES)];
-  json(res, 200, { head: LOCAL_HEAD, files: Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await readText(p)]))) });
+  const paths = [...CONTENT_FILES, ...SCHEMA_PATHS, ...(await jsonFilesIn(PRODUCTS_DIR)), ...(await jsonFilesIn(DRAFTS_DIR))];
+  json(res, 200, { head: LOCAL_HEAD, stock: readStock(), files: Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await readText(p)]))) });
+}
+
+async function write(path, bytes) {
+  await mkdir(dirname(join(ROOT, path)), { recursive: true });
+  await writeFile(join(ROOT, path), bytes);
 }
 
 async function saveContent(req, res) {
-  const { changes = {}, uploads = {}, deletions = [] } = await bodyOf(req);
+  const { changes = {}, uploads = {}, deletions = [], stock = {} } = await bodyOf(req);
   const bytes = Object.fromEntries(Object.entries(uploads).map(([path, b64]) => [path, fromBase64(b64)]));
-  const schemas = Object.fromEntries(await Promise.all(Object.entries(SCHEMA_FILES).map(async ([file, schema]) => [file, JSON.parse(await readText(schema))])));
-  const errors = checkSave({ changes, uploads: bytes, deletions }, schemas);
+  const schemas = Object.fromEntries(await Promise.all(SCHEMA_PATHS.map(async (schema) => [schema, JSON.parse(await readText(schema))])));
+  const errors = checkSave({ changes, uploads: bytes, deletions, stock }, schemas, listedAfter(changes, await readText(CATALOG_FILE)));
   if (errors.length) return json(res, 422, { errors });
-  for (const [path, b] of Object.entries(bytes)) await writeFile(join(ROOT, path), b);
-  for (const [path, text] of Object.entries(changes)) await writeFile(join(ROOT, path), text);
+  for (const [path, b] of Object.entries(bytes)) await write(path, b);
+  for (const [path, text] of Object.entries(changes)) await write(path, text);
   for (const path of deletions) await rm(join(ROOT, path), { force: true });
+  writeStock(stock);
   json(res, 200, { head: LOCAL_HEAD, commit: null });
 }
 

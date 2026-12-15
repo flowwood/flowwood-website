@@ -117,15 +117,28 @@ build/
                    `functions/` like Cloudflare, D1 as SQLite in `.dev.db` (migrations applied on start), env from `.dev.vars`;
                    without RESEND_API_KEY it prints emails to the terminal instead of sending them
   dom-audit.js     browser-side audit of the live DOM (paste into Playwright evaluate)
-src/admin/         content editor (index.html, admin.js, admin.css), built only with ADMIN=1 (`npm run dev`,
-                   cloudflare.yml), never for GitHub Pages; forms are generated from the content JSON + schemas
+src/admin/         product editor, built only with ADMIN=1 (`npm run dev`, cloudflare.yml), never for GitHub Pages. Products
+                   only: an overview (every product with a ! and what is missing against model.json plus recommended
+                   PDP fields, filters on those, inline stock, delete) and per product the tabs Basis (name, summary,
+                   sized/fixed), PDP, Winkel (pricing, sizing/dimensions, finishes, stock) and Startpagina (optional:
+                   featured in the hero carousel, with an optional own photo `heroImage`, and/or in "new in the
+                   collection", i.e. site.json → home.hero/collection.products, with order). PDP and Startpagina render
+                   the real product or home page in an iframe (preview.js) from the draft: the product's own texts carry invisible
+                   private-use markers with their JSON path and become contenteditable, its images get a `#cms=<n>` src
+                   fragment and become click-to-replace / drag-to-crop, and empty texts and photos get placeholders.
+                   Deleting a product also removes it from catalog.json, collections, site.json → home and other
+                   products' related, and deletes its stock row. The build emits admin/preview.css.
+content/drafts/    unfinished products (<id>.json, may be incomplete), written by the admin; the build never reads them.
+                   "Online zetten" moves one to content/products/ and appends it to catalog.json → products.
 migrations/        D1 schema for the `flowwood` database (`cf d1 migrations apply <database-id>`)
 functions/
   api/cms/[[path]].js  the admin's API (Cloudflare Pages only): verifies the Cloudflare Access JWT, reads and commits
-                   content through a GitHub App (createCommitOnBranch on main, refused when the edited files moved),
+                   content (incl. content/drafts) through a GitHub App, reads and writes stock in D1 (after the commit;
+                   a stock-only save makes no commit) (createCommitOnBranch on main, refused when the edited files moved),
                    proxies media and Actions status. Env: GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8),
                    GITHUB_REPO, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD. `npm run dev` serves the same API against the
-                   working tree (build/serve.mjs), so the admin runs locally at /admin/ without GitHub or Access.
+                   working tree and stock in `.dev.db` (build/serve.mjs), so the admin runs locally at /admin/ without GitHub,
+                   Access or D1.
   api/order/[[path]].js  orders (Cloudflare Pages only, see Orders): POST /api/order, GET /api/order/<id>, POST
                    /api/order/webhook (Mollie). Bindings/env: DB (D1 `flowwood`), MOLLIE_API_KEY, RESEND_API_KEY.
   api/contact.js   Cloudflare Pages Function (not run by GitHub Pages): the contact form posts here; it emails site.contact.email via

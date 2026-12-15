@@ -53,7 +53,7 @@ export function modelErrors(value, schema, path, model = schema) {
   return [...valueErrors(value, schema, path, model), ...fieldErrors(value, schema, path, model), ...shapeErrors(value, schema, path, model)];
 }
 
-const imagesOf = (p) => [p.image, p.altImage, ...(p.gallery ?? [])].filter(isObject);
+const imagesOf = (p) => [p.image, p.altImage, p.heroImage, ...(p.gallery ?? [])].filter(isObject);
 const mediaFilesOf = (p) => imagesOf(p).flatMap((i) => [i.file, i.thumbnail]).filter((f) => typeof f === 'string');
 
 async function parseJson(root, file) {

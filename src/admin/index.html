@@ -4,16 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Flowwood beheer</title>
+<title>Flowwood producten</title>
 <!--head-->
 </head>
 <body class="admin">
 <header class="admin__bar">
-  <span class="admin__brand">Flowwood beheer</span>
+  <a class="admin__brand" href="#/">Flowwood producten</a>
   <span class="admin__status" role="status" aria-live="polite"></span>
   <button class="admin__save button button--primary button--small" type="button" disabled>Opslaan</button>
 </header>
-<nav class="admin__nav" aria-label="Onderdelen"></nav>
+<div class="admin__product-bar" hidden></div>
 <main class="admin__main"><p class="admin__loading">Laden…</p></main>
+<div class="admin__workspace" hidden>
+  <div class="admin__stage">
+    <iframe class="admin__frame" title="Bewerkbare productpagina"></iframe>
+    <p class="admin__stage-error" role="alert" hidden></p>
+  </div>
+  <aside class="admin__panel" aria-label="Foto’s en instellingen van de productpagina"></aside>
+</div>
+<div class="admin__tool" hidden>
+  <span class="admin__tool-text"></span>
+  <label class="admin__tool-upload button button--primary button--small">Andere foto…<input class="visually-hidden" type="file" accept="image/*"></label>
+</div>
 </body>
 </html>

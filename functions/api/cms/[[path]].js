@@ -1,4 +1,4 @@
-import { CONTENT_FILES, SCHEMA_FILES, checkSave, fromBase64 } from '../../../src/js/cms.js';
+import { CATALOG_FILE, CONTENT_FILES, DRAFTS_DIR, PRODUCTS_DIR, SCHEMA_PATHS, checkSave, fromBase64, listedAfter, stockStatements } from '../../../src/js/cms.js';
 
 const GITHUB = 'https://api.github.com';
 const BRANCH = 'main';
@@ -65,16 +65,35 @@ const repoName = (env) => {
   return { owner, name };
 };
 
-async function filesAt(token, env, ref, paths) {
+async function filesAt(token, env, ref, paths, extra = '') {
   const fields = paths.map((p, i) => `f${i}: object(expression: ${JSON.stringify(`${ref}:${p}`)}) { ... on Blob { text } }`).join(' ');
-  const data = await graphql(token, `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ref(qualifiedName: "refs/heads/${BRANCH}") { target { oid } } ${fields} } }`, repoName(env));
+  const data = await graphql(token, `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ref(qualifiedName: "refs/heads/${BRANCH}") { target { oid } } ${fields} ${extra} } }`, repoName(env));
   const repo = data.repository;
-  return { head: repo.ref.target.oid, files: Object.fromEntries(paths.map((p, i) => [p, repo[`f${i}`]?.text ?? null])) };
+  return { repo, head: repo.ref.target.oid, files: Object.fromEntries(paths.map((p, i) => [p, repo[`f${i}`]?.text ?? null])) };
+}
+
+const TREES = { products: PRODUCTS_DIR, drafts: DRAFTS_DIR };
+const TREE_FIELDS = Object.entries(TREES)
+  .map(([field, dir]) => `${field}: object(expression: ${JSON.stringify(`${BRANCH}:${dir}`)}) { ... on Tree { entries { name object { ... on Blob { text } } } } }`)
+  .join(' ');
+
+const treeFiles = (repo) =>
+  Object.entries(TREES).flatMap(([field, dir]) => (repo[field]?.entries ?? []).filter((e) => e.name.endsWith('.json')).map((e) => [`${dir}/${e.name}`, e.object.text]));
+
+async function readStock(env) {
+  const { results } = await env.DB.prepare('SELECT product, quantity FROM stock').all();
+  return Object.fromEntries(results.map((r) => [r.product, r.quantity]));
 }
 
 async function load(token, env) {
-  return json(await filesAt(token, env, BRANCH, [...CONTENT_FILES, ...Object.values(SCHEMA_FILES)]));
+  const { repo, head, files } = await filesAt(token, env, BRANCH, [...CONTENT_FILES, ...SCHEMA_PATHS], TREE_FIELDS);
+  return json({ head, stock: await readStock(env), files: { ...files, ...Object.fromEntries(treeFiles(repo)) } });
 }
+
+const writeStock = (env, stock) => {
+  const statements = stockStatements(stock).map(({ sql, params }) => env.DB.prepare(sql).bind(...params));
+  return statements.length ? env.DB.batch(statements) : null;
+};
 
 async function touchedSince(token, env, since, paths) {
   if (!paths.length) return [];
@@ -86,13 +105,18 @@ const sameOrigin = (request) => request.headers.get('Origin') === new URL(reques
 
 async function save(request, token, env, email) {
   if (!sameOrigin(request)) return fail(403, 'cross-origin request refused');
-  const { head, message, changes = {}, uploads = {}, deletions = [] } = await request.json();
+  const { head, message, changes = {}, uploads = {}, deletions = [], stock = {} } = await request.json();
   const bytes = Object.fromEntries(Object.entries(uploads).map(([path, b64]) => [path, fromBase64(b64)]));
-  const { files, head: current } = await filesAt(token, env, BRANCH, Object.values(SCHEMA_FILES));
-  const schemas = Object.fromEntries(Object.entries(SCHEMA_FILES).map(([file, schema]) => [file, JSON.parse(files[schema])]));
-  const errors = checkSave({ changes, uploads: bytes, deletions }, schemas);
+  const { files, head: current } = await filesAt(token, env, BRANCH, [...SCHEMA_PATHS, CATALOG_FILE]);
+  const schemas = Object.fromEntries(SCHEMA_PATHS.map((schema) => [schema, JSON.parse(files[schema])]));
+  const errors = checkSave({ changes, uploads: bytes, deletions, stock }, schemas, listedAfter(changes, files[CATALOG_FILE]));
   if (errors.length) return fail(422, ...errors);
   if (head !== current && (await touchedSince(token, env, head, [...Object.keys(changes), ...deletions])).length) return fail(409, 'stale');
+  const touchesFiles = Object.keys(changes).length + Object.keys(uploads).length + deletions.length > 0;
+  if (!touchesFiles) {
+    await writeStock(env, stock);
+    return json({ head: current, commit: null });
+  }
   const additions = [...Object.entries(changes).map(([path, text]) => ({ path, contents: btoa(String.fromCharCode(...new TextEncoder().encode(text))) })), ...Object.entries(uploads).map(([path, contents]) => ({ path, contents }))];
   const input = {
     branch: { repositoryNameWithOwner: env.GITHUB_REPO, branchName: BRANCH },
@@ -102,6 +126,7 @@ async function save(request, token, env, email) {
   };
   const data = await graphql(token, 'mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }', { input });
   const commit = data.createCommitOnBranch.commit.oid;
+  await writeStock(env, stock);
   return json({ head: commit, commit });
 }
 

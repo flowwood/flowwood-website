@@ -2,19 +2,22 @@ import { bem, esc, img } from '../../js/bem.js';
 import { describe } from '../../js/catalog.js';
 import { cartControl } from '../cart-control/cart-control.template.js';
 
+export const heroPhoto = (p) => p.heroImage ?? p.image;
+
 export function hero(ctx) {
   const { site, catalog, i18n } = ctx;
   const b = bem('hero');
   const t = (k, vars) => esc(i18n.t(`hero.${k}`, vars));
   const products = site.home.hero.products.map((id) => catalog.product(id));
   const total = String(products.length).padStart(2, '0');
-  const frame = products.map((p) => p.image).reduce((a, i) => (i.width < a.width ? i : a));
+  const frame = products.map(heroPhoto).reduce((a, i) => (i.width < a.width ? i : a));
   const hidden = (k) => (k ? ' aria-hidden="true"' : '');
+  const related = (p) => (site.home.collection.products.length ? `<a ${b('related', { key: p.id, cls: 'link hit' })} href="#collection--home">${t('seeRelated')} →</a>` : '');
 
   const slides = products
     .map(
       (p, k) => `<div ${b('slide', { key: p.id, mods: { [p.tone]: true } })}${hidden(k)}>
-      ${img(p.image, { attrs: b('image', { key: p.id }), alt: p.name, priority: k === 0 || 'low' })}
+      ${img(heroPhoto(p), { attrs: b('image', { key: p.id }), alt: p.name, priority: k === 0 || 'low' })}
       <span ${b('scrim', { key: p.id })}></span>
     </div>`,
     )
@@ -33,7 +36,7 @@ export function hero(ctx) {
           <div ${b('info', { key: p.id })}>
             <div ${b('meta', { key: p.id })}>
               <span ${b('summary', { key: p.id, cls: 'eyebrow' })}>${esc(i18n.loc(p.summary))}</span>
-              <a ${b('related', { key: p.id, cls: 'link hit' })} href="#collection--home">${t('seeRelated')} →</a>
+              ${related(p)}
             </div>
             <p ${b('description', { key: p.id })}>${esc(i18n.loc(p.description))}</p>
           </div>
@@ -56,7 +59,7 @@ export function hero(ctx) {
   const thumbs = products
     .map(
       (p, k) => `<button ${b('thumb', { key: p.id, cls: 'hit' })} type="button" data-index="${k}" aria-label="${t('slide', { name: p.name })}"${k ? '' : ' aria-current="true"'}>
-          ${img(p.image, { attrs: b('thumb-image', { key: p.id }), alt: '', thumb: true })}
+          ${img(heroPhoto(p), { attrs: b('thumb-image', { key: p.id }), alt: '', thumb: true })}
           <span ${b('progress', { key: p.id })}></span>
         </button>`,
     )

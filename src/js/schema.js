@@ -10,6 +10,7 @@ export function createValidator(root) {
     if (s.type && !matchesType(v, s.type)) return fail(`expected ${[].concat(s.type).join(' or ')}`);
     if (s.enum && !s.enum.includes(v)) return fail(`expected one of ${s.enum.join(', ')}`);
     if (typeof v === 'string' && s.pattern && !new RegExp(s.pattern).test(v)) fail(`does not match ${s.pattern}`);
+    if (typeof v === 'string' && s.minLength !== undefined && v.length < s.minLength) fail(`shorter than ${s.minLength}`);
     if (typeof v === 'number') {
       if (s.minimum !== undefined && v < s.minimum) fail(`below ${s.minimum}`);
       if (s.exclusiveMinimum !== undefined && v <= s.exclusiveMinimum) fail(`not above ${s.exclusiveMinimum}`);
@@ -17,6 +18,7 @@ export function createValidator(root) {
     if (Array.isArray(v)) {
       if (s.minItems !== undefined && v.length < s.minItems) fail(`fewer than ${s.minItems} items`);
       if (s.maxItems !== undefined && v.length > s.maxItems) fail(`more than ${s.maxItems} items`);
+      if (s.uniqueItems && new Set(v.map((item) => JSON.stringify(item))).size !== v.length) fail('has duplicates');
       if (s.items) v.forEach((item, i) => check(s.items, item, `${path}/${i}`, errors));
     }
     if (typeOf(v) === 'object') {
@@ -31,6 +33,7 @@ export function createValidator(root) {
     const passes = (alt) => validate(alt, v, path).length === 0;
     if (s.anyOf && !s.anyOf.some(passes)) fail('matches none of the allowed shapes');
     if (s.oneOf && s.oneOf.filter(passes).length !== 1) fail('must match exactly one allowed shape');
+    if (s.not && passes(s.not)) fail('matches a shape that is not allowed');
   }
 
   function validate(schema, v, path = '') {

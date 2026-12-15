@@ -27,7 +27,7 @@ const SRC = join(ROOT, 'src');
 const DIST = process.env.DIST || join(ROOT, 'dist');
 const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
 const PAGES = [home, shop, about, cart, contact, checkout, order, terms, privacy, product];
-const PRERENDER_ONLY_PRODUCT_FIELDS = ['gallery', 'materials', 'care', 'availability', 'related'];
+const PRERENDER_ONLY_PRODUCT_FIELDS = ['gallery', 'materials', 'care', 'availability', 'related', 'heroImage'];
 const MEDIA = join(ROOT, 'content/media');
 const PRELOADED_FONTS = ['/fonts/jost.woff2', '/fonts/ibm-plex-sans.woff2'];
 const IMMUTABLE_PATHS = ['/js/*', '/components/*', '/data/*', '/fonts/*', '/media/*'];
@@ -99,6 +99,7 @@ async function withResolvedImages(catalog) {
     ...p,
     image: await resolveImage(p.image),
     ...(p.altImage && { altImage: await resolveImage(p.altImage) }),
+    ...(p.heroImage && { heroImage: await resolveImage(p.heroImage) }),
     ...(p.gallery && { gallery: await Promise.all(p.gallery.map(resolveImage)) }),
   });
   return { ...catalog, products: await Promise.all(catalog.products.map(resolveProduct)) };
@@ -136,7 +137,7 @@ function validateContent() {
   validateLocales(catalogData.collections, 'catalog.collections');
   for (const page of PAGES) for (const l of LOCALES) if (site.routes[page.route]?.[l] == null) throw new Error(`content: route ${page.route} has no ${l} slug`);
   const ids = new Set(catalogData.products.map((p) => p.id));
-  const refs = [...site.home.hero.products, ...site.home.collection.products, ...catalogData.collections.flatMap((c) => c.items.map((i) => i.product))];
+  const refs = [...(site.home.hero.products ?? []), ...(site.home.collection.products ?? []), ...catalogData.collections.flatMap((c) => c.items.map((i) => i.product))];
   for (const r of refs) if (!ids.has(r)) throw new Error(`content: unknown product "${r}"`);
 }
 
@@ -250,7 +251,8 @@ function importClosure(urls) {
 const isComponentEntry = (u) => /^\/components\/([a-z0-9-]+)\/\1\.js$/.test(u);
 
 async function hashBrowserJs() {
-  const sources = [...(await walk(join(SRC, 'js'))), ...(await walk(join(SRC, 'components'))), ...(await walk(join(SRC, 'admin')))].filter((f) => f.endsWith('.js'));
+  const dirs = ['js', 'components', 'pages', 'admin'];
+  const sources = [...(await Promise.all(dirs.map((d) => walk(join(SRC, d))))).flat(), join(SRC, 'layout.js')].filter((f) => f.endsWith('.js'));
   for (const f of sources) browserSourceOf.set(`/${posix(relative(SRC, f))}`, await readFile(f, 'utf8'));
   const entries = ['/js/app.js', ...[...browserSourceOf.keys()].filter(isComponentEntry)];
   for (const u of importClosure(entries)) await emit(join(SRC, u), u);
@@ -410,17 +412,24 @@ async function writeHeaders(adminCsp) {
 
 const cspHash = (text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
+async function previewCss() {
+  const blocks = (await readdir(join(SRC, 'components'), { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+  const styles = await Promise.all(['base', ...blocks.sort()].map(blockCss));
+  return styles.join('') + minifyCss(await readFile(join(SRC, 'admin/preview.css'), 'utf8'));
+}
+
 async function emitAdmin() {
+  await mkdir(join(DIST, 'admin'), { recursive: true });
   const adminUrlOf = new Map();
   for (const u of importClosure(['/admin/admin.js'])) if (!hashedUrlOf.has(u)) await writeHashed(u, await readFile(join(SRC, u)), adminUrlOf);
   const urls = new Map([...hashedUrlOf, ...adminUrlOf]);
   const map = JSON.stringify({ imports: Object.fromEntries([...urls].filter(([u]) => u.endsWith('.js')).map(([u, url]) => [atBase(u), url])) });
   const css = (await blockCss('base')) + minifyCss(await readFile(join(SRC, 'admin/admin.css'), 'utf8'));
+  await writeFile(join(DIST, 'admin/preview.css'), await previewCss());
   const head = `<style>${css}</style><script type="importmap">${map}</script><script type="module" src="${urls.get('/admin/admin.js')}"></script>`;
   const html = (await readFile(join(SRC, 'admin/index.html'), 'utf8')).replace('<!--head-->', head);
-  await mkdir(join(DIST, 'admin'), { recursive: true });
   await writeFile(join(DIST, 'admin/index.html'), html);
-  return `default-src 'self'; script-src 'self' ${cspHash(map)}; style-src 'self' ${cspHash(css)}; img-src 'self' blob: https:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
+  return `default-src 'self'; script-src 'self' ${cspHash(map)}; style-src 'self' ${cspHash(css)}; style-src-attr 'unsafe-inline'; img-src 'self' blob: data: https:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`;
 }
 
 function printReport() {
