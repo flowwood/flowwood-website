@@ -616,14 +616,14 @@
           },
           "list": {
             "en": [
-              "Cloudflare (Cloudflare, Inc., United States): hosts the website, processes the forms and orders and stores your order data in its database. Every visit passes through their network. Cloudflare also provides Turnstile, the check on the contact form.",
-              "Resend (Resend, Inc., United States): delivers messages from the contact form and order confirmations by email.",
+              "Cloudflare (Cloudflare, Inc., United States): hosts the website, processes the forms and orders. Every visit passes through their network. Cloudflare also provides Turnstile, the check on the contact form.",
+              "Odoo (Odoo S.A., Belgium): our back office. It stores messages from the contact form, your customer and order data and your invoices, and sends our emails.",
               "OpenStreetMap Nominatim (OpenStreetMap Foundation, United Kingdom) and Photon (Komoot GmbH, Germany): your browser sends them what you type in the address fields at checkout, along with your IP address, to suggest and check addresses. Your name, email address and phone number are not sent.",
               "Mollie (Mollie B.V., the Netherlands): processes your payment. We give Mollie the amount, your order number and your language; you enter your payment details directly with Mollie. Mollie is responsible for processing the payment itself, under its own privacy statement."
             ],
             "nl": [
-              "Cloudflare (Cloudflare, Inc., Verenigde Staten): host de website, verwerkt de formulieren en bestellingen en bewaart je bestelgegevens in zijn database. Elk bezoek loopt via hun netwerk. Cloudflare levert ook Turnstile, de controle op het contactformulier.",
-              "Resend (Resend, Inc., Verenigde Staten): bezorgt de berichten van het contactformulier en de bevestigingen van bestellingen per e-mail.",
+              "Cloudflare (Cloudflare, Inc., Verenigde Staten): host de website, verwerkt de formulieren en bestellingen. Elk bezoek loopt via hun netwerk. Cloudflare levert ook Turnstile, de controle op het contactformulier.",
+              "Odoo (Odoo S.A., België): onze administratie. Odoo bewaart de berichten van het contactformulier, je klant- en bestelgegevens en je facturen, en verstuurt onze e-mails.",
               "OpenStreetMap Nominatim (OpenStreetMap Foundation, Verenigd Koninkrijk) en Photon (Komoot GmbH, Duitsland): je browser stuurt hen rechtstreeks wat je bij het afrekenen in de adresvelden typt, samen met je IP-adres, om adressen voor te stellen en te controleren. Je naam, e-mailadres en telefoonnummer gaan niet mee.",
               "Mollie (Mollie B.V., Nederland): verwerkt je betaling. We geven Mollie het bedrag, je bestelnummer en je taal; je betaalgegevens vul je rechtstreeks bij Mollie in. Voor de verwerking van de betaling zelf is Mollie verantwoordelijk, volgens zijn eigen privacyverklaring."
             ]
@@ -636,10 +636,10 @@
           },
           "body": {
             "en": [
-              "Cloudflare and Resend are US companies. Where your data leaves the European Economic Area as a result, it is protected by the EU-US Data Privacy Framework or by the European Commission’s standard contractual clauses. For the United Kingdom, a European Commission decision confirms that it offers an adequate level of protection."
+              "Cloudflare is a US company. Where your data leaves the European Economic Area as a result, it is protected by the EU-US Data Privacy Framework or by the European Commission’s standard contractual clauses. For the United Kingdom, a European Commission decision confirms that it offers an adequate level of protection."
             ],
             "nl": [
-              "Cloudflare en Resend zijn Amerikaanse bedrijven. Komen je gegevens daardoor buiten de Europese Economische Ruimte terecht, dan zijn ze beschermd door het EU-VS-kader voor gegevensbescherming of door de standaardcontractbepalingen van de Europese Commissie. Voor het Verenigd Koninkrijk geldt een besluit van de Europese Commissie dat het een passend beschermingsniveau biedt."
+              "Cloudflare is een Amerikaans bedrijf. Komen je gegevens daardoor buiten de Europese Economische Ruimte terecht, dan zijn ze beschermd door het EU-VS-kader voor gegevensbescherming of door de standaardcontractbepalingen van de Europese Commissie. Voor het Verenigd Koninkrijk geldt een besluit van de Europese Commissie dat het een passend beschermingsniveau biedt."
             ]
           }
         },

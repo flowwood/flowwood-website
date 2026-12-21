@@ -1,7 +1,7 @@
 import { FwElement, page } from '../../js/element.js';
-import { cart, config } from '../../js/store.js';
+import { cart, config, stock } from '../../js/store.js';
 import { transition } from '../../js/router.js';
-import { stockLeft, sum } from '../../js/catalog.js';
+import { productOfKey, stockLeft, sum } from '../../js/catalog.js';
 import { cartTiles, isSoldOut } from './cart.template.js';
 import '../cart-control/cart-control.js';
 
@@ -23,6 +23,7 @@ customElements.define(
       line.textContent = list[cheerIndex];
 
       addEventListener('cart:change', () => this.render(), { signal: this.signal });
+      addEventListener('stock:change', () => this.render(), { signal: this.signal });
       addEventListener('keydown', (e) => e.key === 'Escape' && this.open && !document.querySelector('dialog[open]') && this.toggle(this.open), { signal: this.signal });
       this.on('click', '[data-toggle]', (e, el) => this.toggle(el.dataset.toggle));
       this.on('click', '[data-adding]', () => {
@@ -30,7 +31,7 @@ customElements.define(
         this.render(this.adding ? `#cart__tile--${this.open} [data-add]` : `#cart__another--${this.open}`);
       });
       this.on('click', '[data-add]', (e, el) => {
-        if (stockLeft(this.ctx.catalog.stockOf(el.dataset.add), el.dataset.add, cart.lines) === 0) return;
+        if (stockLeft(stock.of(this.ctx.catalog.product(productOfKey(el.dataset.add))), el.dataset.add, cart.lines) === 0) return;
         this.adding = false;
         this.focusNext = `#cart__another--${this.open}`;
         cart.add(el.dataset.add);
@@ -42,6 +43,7 @@ customElements.define(
       });
       this.on('click', '[data-remove]', (e, el) => this.removeTile(el.closest('.cart__tile'), el.dataset.remove.split(' ')));
       this.render();
+      stock.refresh();
     }
 
     toggle(id) {
@@ -79,7 +81,7 @@ customElements.define(
       const active = document.activeElement;
       const selector = focus || this.focusNext || (active?.id && this.grid.contains(active) ? `#${active.id}` : '');
       this.focusNext = '';
-      const groups = catalog.groups(cart.lines);
+      const groups = catalog.groups(cart.lines).map((g) => ({ ...g, level: stock.of(g.product) }));
       if (this.open && !groups.some((g) => g.product.id === this.open)) this.open = '';
 
       const empty = groups.length === 0;

@@ -2,12 +2,11 @@ import site from '../../../content/site.json' with { type: 'json' };
 import catalogData from '../../../dist/data/catalog.json' with { type: 'json' };
 import { createCatalog, describe, sum } from '../../../src/js/catalog.js';
 import { createI18n } from '../../../src/js/i18n.js';
-import { sameOrigin, withinRate } from '../../_lib/guard.js';
-import { pushOnce } from '../../_lib/odoo-order.js';
+import { ORDER_FIELDS } from '../../../src/js/odoo.js';
+import { sameOrigin, sameSecret } from '../../_lib/guard.js';
+import { cancelOrder, connect, emailShop, findOrder, htmlOf, invoiceOnce, ordersWhere, placeOrder, updateOrder } from '../../_lib/odoo-order.js';
 
 const MOLLIE = 'https://api.mollie.com/v2/payments';
-const RESEND = 'https://api.resend.com/emails';
-const SENDER = 'Flowwood <website@flowwood.be>';
 const MAX_LINES = 30;
 const MAX_QTY = 20;
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -16,8 +15,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const MOLLIE_LOCALES = { nl: 'nl_BE', en: 'en_GB' };
 const CLOSED = ['failed', 'canceled', 'expired'];
-const RATE = { scope: 'order', limit: 10, seconds: 600 };
-const IF_PENDING = "EXISTS (SELECT 1 FROM orders WHERE id = ?3 AND status = 'pending')";
+const STALE_HOURS = 24;
 
 const catalog = createCatalog(catalogData);
 const { delivery } = catalogData;
@@ -71,16 +69,6 @@ function readLines(i18n, entries) {
   return lines.every(Boolean) ? lines : null;
 }
 
-const perProduct = (lines) => [...lines.reduce((m, l) => m.set(l.product, (m.get(l.product) ?? 0) + l.qty), new Map())];
-const reserve = (db) => ([product, qty]) => db.prepare('UPDATE stock SET quantity = quantity - ?1 WHERE product = ?2').bind(qty, product);
-const release = (db, id) => ([product, qty]) => db.prepare(`UPDATE stock SET quantity = quantity + ?1 WHERE product = ?2 AND ${IF_PENDING}`).bind(qty, product, id);
-
-async function shortages(db, wanted) {
-  const { results } = await db.prepare(`SELECT product, quantity FROM stock WHERE product IN (${wanted.map(() => '?').join(', ')})`).bind(...wanted.map(([product]) => product)).all();
-  const left = new Map(results.map((r) => [r.product, r.quantity]));
-  return wanted.filter(([product, qty]) => left.has(product) && left.get(product) < qty).map(([product]) => ({ product, left: left.get(product) }));
-}
-
 async function mollie(env, path = '', init = {}) {
   const response = await fetch(`${MOLLIE}${path}`, { ...init, headers: { Authorization: `Bearer ${env.MOLLIE_API_KEY}`, 'Content-Type': 'application/json' } });
   if (!response.ok) throw new Error(`Mollie ${response.status}`);
@@ -100,49 +88,34 @@ async function createPayment(env, { id, locale, totalCents, origin }) {
   return mollie(env, '', { method: 'POST', body: JSON.stringify(body) });
 }
 
-const close = (db, order, status) =>
-  db.batch([...perProduct(order.lines).map(release(db, order.id)), db.prepare("UPDATE orders SET status = ?1, updated_at = datetime('now') WHERE id = ?2 AND status = 'pending'").bind(status, order.id)]);
-
 async function create(request, env) {
   if (!sameOrigin(request)) return json({ error: 'origin' }, 403);
-  if (!(await withinRate(request, env.DB, RATE).catch(() => true))) return json({ error: 'rate' }, 429);
   const body = Object(await request.json().catch(() => null));
   const locale = Object.hasOwn(site.locales, body.locale) ? body.locale : site.defaultLocale;
   const lines = readLines(createI18n(site, locale), Object.entries(Object(body.lines)));
   const { customer, invalid } = readCustomer(Object(body.details));
   if (!lines || invalid.length) return json({ error: 'invalid', fields: invalid }, 422);
+  const odoo = connect(env);
   const id = crypto.randomUUID();
   const totalCents = Math.round((sum(lines, (l) => l.price * l.qty) + delivery.price) * 100);
-  const wanted = perProduct(lines);
-  const insert = env.DB.prepare('INSERT INTO orders (id, locale, email, customer, lines, total_cents) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, locale, customer.email, JSON.stringify(customer), JSON.stringify(lines), totalCents);
-  try {
-    await env.DB.batch([...wanted.map(reserve(env.DB)), insert]);
-  } catch (error) {
-    const short = await shortages(env.DB, wanted);
-    if (short.length) return json({ error: 'stock', products: short }, 409);
-    throw error;
-  }
+  const { order, short } = await placeOrder(odoo, { id, locale, customer, lines, total_cents: totalCents });
+  if (short.length) return json({ error: 'stock', products: short }, 409);
   const payment = await createPayment(env, { id, locale, totalCents, origin: originOf(request) }).catch((error) => console.error(error));
   if (!payment) {
-    await close(env.DB, { id, lines }, 'failed');
+    await cancelOrder(odoo, order, 'failed');
     return json({ error: 'payment' }, 502);
   }
-  await env.DB.prepare("UPDATE orders SET payment = ?1, updated_at = datetime('now') WHERE id = ?2").bind(payment.id, id).run();
+  await updateOrder(odoo, order, { payment: payment.id });
   return json({ checkout: payment._links.checkout.href }, 201);
 }
 
-async function load(db, column, value) {
-  const row = await db.prepare(`SELECT * FROM orders WHERE ${column} = ?1`).bind(value).first();
-  return row && { ...row, customer: JSON.parse(row.customer), lines: JSON.parse(row.lines) };
-}
-
-async function sync(env, order) {
+async function sync(odoo, env, order) {
   if (order.status !== 'pending' || !order.payment) return order;
   const { status } = await mollie(env, `/${order.payment}`);
-  if (status === 'paid') await env.DB.prepare("UPDATE orders SET status = 'paid', updated_at = datetime('now') WHERE id = ?1 AND status = 'pending'").bind(order.id).run();
-  else if (CLOSED.includes(status)) await close(env.DB, order, status);
+  if (status === 'paid') await updateOrder(odoo, order, { status });
+  else if (CLOSED.includes(status)) await cancelOrder(odoo, order, status);
   else return order;
-  return load(env.DB, 'id', order.id);
+  return findOrder(odoo, 'id', order.id);
 }
 
 const addressLines = (i18n, a) => [a.name, a.address, a.address2, `${a.postcode} ${a.city}`, i18n.countries([{ code: a.country }])].filter(Boolean);
@@ -162,10 +135,9 @@ function shopEmail(order) {
   const { customer } = order;
   const billing = JSON.stringify(customer.billing) === JSON.stringify(customer.shipping) ? [t('sameBilling')] : addressLines(i18n, customer.billing);
   return {
-    to: site.contact.email,
-    reply_to: customer.email,
+    replyTo: customer.email,
     subject: t('shopSubject', { number: orderNumber(order.id), name: customer.shipping.name }),
-    text: [
+    html: htmlOf([
       `${customer.email} · ${customer.phone} · ${order.locale}`,
       '',
       ...summaryLines(i18n, order),
@@ -178,49 +150,56 @@ function shopEmail(order) {
       ...(customer.notes ? ['', `${t('notes')}:`, customer.notes] : []),
       '',
       `${order.id} · ${order.payment}`,
-    ].join('\n'),
+    ].join('\n')),
   };
 }
 
-async function send(env, email) {
-  const response = await fetch(RESEND, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: SENDER, ...email }),
-  });
-  if (!response.ok) throw new Error(`Resend ${response.status}`);
-}
-
-async function notifyOnce(env, order) {
+async function notifyOnce(odoo, env, order) {
   if (order.status !== 'paid' || order.notified) return;
-  const claim = await env.DB.prepare('UPDATE orders SET notified = 1 WHERE id = ?1 AND notified = 0').bind(order.id).run();
-  if (!claim.meta.changes) return;
-  try {
-    await send(env, shopEmail(order));
-  } catch (error) {
-    await env.DB.prepare('UPDATE orders SET notified = 0 WHERE id = ?1').bind(order.id).run();
-    throw error;
-  }
+  await emailShop(odoo, env, shopEmail(order));
+  await updateOrder(odoo, order, { notified: true });
 }
 
-async function fulfil(env, order) {
-  const failure = (await Promise.allSettled([notifyOnce(env, order), pushOnce(env, order)])).find((result) => result.status === 'rejected');
+async function fulfil(odoo, env, order) {
+  const failure = (await Promise.allSettled([notifyOnce(odoo, env, order), invoiceOnce(odoo, order)])).find((result) => result.status === 'rejected');
   if (failure) throw failure.reason;
 }
 
 async function webhook(request, env) {
   const id = String((await request.formData().catch(() => new FormData())).get('id') ?? '');
-  const order = PAYMENT_ID.test(id) && (await load(env.DB, 'payment', id));
-  if (order) await fulfil(env, await sync(env, order));
+  if (!PAYMENT_ID.test(id)) return new Response(null, { status: 200 });
+  const odoo = connect(env);
+  const order = await findOrder(odoo, 'payment', id);
+  if (order) await fulfil(odoo, env, await sync(odoo, env, order));
   return new Response(null, { status: 200 });
 }
 
-async function status(env, id, waitUntil) {
-  const stored = await load(env.DB, 'id', id);
+async function status(request, env, id, waitUntil) {
+  const odoo = connect(env);
+  const stored = await findOrder(odoo, 'id', id);
   if (!stored) return json({ error: 'not found' }, 404);
-  const order = await sync(env, stored).catch(() => stored);
-  waitUntil(fulfil(env, order).catch((error) => console.error(error)));
+  const order = await sync(odoo, env, stored).catch(() => stored);
+  if (LOCAL_ORIGIN.test(originOf(request))) waitUntil(fulfil(odoo, env, order).catch((error) => console.error(error)));
   return json({ status: order.status, keys: order.status === 'paid' ? order.lines.map((l) => l.key) : [] });
+}
+
+const hoursAgo = (hours) => new Date(Date.now() - hours * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
+
+async function nightly(request, env) {
+  if (!(await sameSecret(new URL(request.url).searchParams.get('token') ?? '', env.ODOO_WEBHOOK_TOKEN))) return new Response(null, { status: 403 });
+  const odoo = connect(env);
+  const stale = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'pending'], ['create_date', '<', hoursAgo(STALE_HOURS)]]);
+  const unfinished = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'paid'], '|', [ORDER_FIELDS.done, '=', false], [ORDER_FIELDS.notified, '=', false]]);
+  const failed = [];
+  for (const order of [...stale, ...unfinished]) {
+    await sync(odoo, env, order)
+      .then((synced) => (synced.status === 'pending' && !synced.payment ? cancelOrder(odoo, synced, 'failed') : fulfil(odoo, env, synced)))
+      .catch((error) => {
+        console.error(error);
+        failed.push(order.id);
+      });
+  }
+  return json({ checked: stale.length + unfinished.length, failed }, failed.length ? 500 : 200);
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {
@@ -230,7 +209,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (path.length > 1) return json({ error: 'not found' }, 404);
     if (route === '' && request.method === 'POST') return await create(request, env);
     if (route === 'webhook' && request.method === 'POST') return await webhook(request, env);
-    if (ORDER_ID.test(route) && request.method === 'GET') return await status(env, route, waitUntil);
+    if (route === 'nightly' && request.method === 'POST') return await nightly(request, env);
+    if (ORDER_ID.test(route) && request.method === 'GET') return await status(request, env, route, waitUntil);
     return json({ error: 'not found' }, 404);
   } catch (error) {
     console.error(error);

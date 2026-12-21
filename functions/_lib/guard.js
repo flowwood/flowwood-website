@@ -15,27 +15,16 @@ export async function passedChallenge(request, token, secret) {
   return result.success === true;
 }
 
-async function fingerprint(text) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+
+export async function sameSecret(given, expected) {
+  if (!expected) return false;
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  return a.reduce((difference, byte, i) => difference | (byte ^ b[i]), 0) === 0;
 }
 
-export async function withinRate(request, db, { scope, limit, seconds }) {
-  if (!db) return true;
-  const period = Math.floor(Date.now() / 1000 / seconds);
-  const key = `${scope}:${await fingerprint(clientIp(request))}`;
-  const [, counted] = await db.batch([
-    db.prepare('DELETE FROM rate_limit WHERE scope = ?1 AND period < ?2').bind(scope, period),
-    db
-      .prepare('INSERT INTO rate_limit (key, scope, period, hits) VALUES (?1, ?2, ?3, 1) ON CONFLICT (key) DO UPDATE SET hits = hits + 1 RETURNING hits')
-      .bind(key, scope, period),
-  ]);
-  return counted.results[0].hits <= limit;
-}
-
-export async function guard({ request, env }, { token, scope, limit, seconds }) {
+export async function guard({ request, env }, token) {
   if (!sameOrigin(request)) return 'origin';
   if (!(await passedChallenge(request, token, env.TURNSTILE_SECRET_KEY))) return 'challenge';
-  if (!(await withinRate(request, env.DB, { scope, limit, seconds }).catch(() => true))) return 'rate';
   return null;
 }

@@ -9,3 +9,4 @@ node_modules/
 .wrangler/
 .claude/worktrees/
 .cache/
+.odoo.env

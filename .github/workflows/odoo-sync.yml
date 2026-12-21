@@ -1,4 +1,4 @@
-name: Nightly Odoo sync
+name: Nightly order check
 
 on:
   schedule:
@@ -8,13 +8,11 @@ on:
 permissions: {}
 
 jobs:
-  sync:
+  check:
     runs-on: ubuntu-latest
     steps:
       - run: >-
           curl --fail-with-body --silent --show-error --max-time 120
-          -X POST -H 'Content-Type: application/json'
-          --data '{"_model": "stock.quant", "_action": "nightly"}'
-          "$ODOO_WEBHOOK_URL"
+          -X POST "$NIGHTLY_URL"
         env:
-          ODOO_WEBHOOK_URL: ${{ secrets.ODOO_WEBHOOK_URL }}
+          NIGHTLY_URL: ${{ secrets.ORDER_NIGHTLY_URL }}

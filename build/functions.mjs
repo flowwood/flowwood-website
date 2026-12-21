@@ -1,88 +1,17 @@
 import { createServer } from 'node:http';
-import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FUNCTIONS = join(ROOT, 'functions');
-const MIGRATIONS = join(ROOT, 'migrations');
 const DEV_VARS = join(ROOT, '.dev.vars');
-const DATABASE = join(ROOT, '.dev.db');
 const PORT = Number(process.env.FUNCTIONS_PORT) || 8788;
-const RESEND = 'https://api.resend.com/emails';
-const RETURNS_ROWS = /^\s*SELECT\b|\bRETURNING\b/i;
 const HOP_HEADERS = ['host', 'connection', 'x-forwarded-for'];
 
 if (existsSync(DEV_VARS)) process.loadEnvFile(DEV_VARS);
-
-const sqlite = new DatabaseSync(DATABASE);
-
-class Statement {
-  constructor(sql, values = []) {
-    this.sql = sql;
-    this.values = values;
-  }
-
-  bind(...values) {
-    return new Statement(this.sql, values);
-  }
-
-  execute() {
-    const statement = sqlite.prepare(this.sql);
-    if (RETURNS_ROWS.test(this.sql)) return { results: statement.all(...this.values), meta: { changes: 0 } };
-    const { changes } = statement.run(...this.values);
-    return { results: [], meta: { changes: Number(changes) } };
-  }
-
-  async run() {
-    return this.execute();
-  }
-
-  async all() {
-    return this.execute();
-  }
-
-  async first() {
-    return this.execute().results[0] ?? null;
-  }
-}
-
-const DB = {
-  prepare: (sql) => new Statement(sql),
-  async batch(statements) {
-    sqlite.exec('BEGIN');
-    try {
-      const results = statements.map((s) => s.execute());
-      sqlite.exec('COMMIT');
-      return results;
-    } catch (error) {
-      sqlite.exec('ROLLBACK');
-      throw error;
-    }
-  },
-};
-
-async function migrate() {
-  sqlite.exec("CREATE TABLE IF NOT EXISTS d1_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))");
-  const applied = new Set(sqlite.prepare('SELECT name FROM d1_migrations').all().map((r) => r.name));
-  const pending = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql') && !applied.has(f)).sort();
-  for (const name of pending) {
-    sqlite.exec(await readFile(join(MIGRATIONS, name), 'utf8'));
-    sqlite.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(name);
-    console.log(`functions: applied ${name}`);
-  }
-}
-
-const fetchOnline = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  if (String(input) !== RESEND || process.env.RESEND_API_KEY) return fetchOnline(input, init);
-  const { to, subject, text } = JSON.parse(init.body);
-  console.log(`\n✉ to ${to}: ${subject}\n\n${text}\n`);
-  return Response.json({ id: 'printed-locally' });
-};
 
 const isRouteFile = (file) => file.endsWith('.js') && !file.split('/').some((part) => part.startsWith('_'));
 const dynamicSegments = (route) => route.segments.filter((s) => s.startsWith('[')).length;
@@ -129,10 +58,9 @@ async function respond(req) {
   const route = (await routes).map((r) => ({ ...r, params: paramsFor(r.segments, parts) })).find((r) => r.params);
   const handler = route && methodHandler(route.module, req.method);
   if (!handler) return new Response(null, { status: route ? 405 : 404 });
-  return handler({ request: requestOf(req), env: { ...process.env, DB }, params: route.params, waitUntil: (work) => work.catch((error) => console.error(error)) });
+  return handler({ request: requestOf(req), env: process.env, params: route.params, waitUntil: (work) => work.catch((error) => console.error(error)) });
 }
 
-await migrate();
 createServer(async (req, res) => {
   const response = await respond(req).catch((error) => {
     console.error(error);
@@ -140,4 +68,4 @@ createServer(async (req, res) => {
   });
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
-}).listen(PORT, () => console.log(`functions → http://localhost:${PORT}/api/ (D1: .dev.db, env: .dev.vars)`));
+}).listen(PORT, () => console.log(`functions → http://localhost:${PORT}/api/ (env: .dev.vars)`));

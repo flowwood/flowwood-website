@@ -26,50 +26,59 @@ locally the same values sit in the gitignored `.cloudflare.env`.
 
 ```
 Odoo products + content/*.json ──► build/build.mjs ──► dist/{locale}/{slug}/index.html   (prerendered, CSS inlined)
-Odoo change ──► automation rule webhook ──► /api/odoo/webhook ──► D1 stock sync + workflow_dispatch (rebuild)
+Odoo product change ──► automation rule webhook ──► /api/odoo/webhook ──► workflow_dispatch (rebuild)
                    (GitHub Actions: `npm run check` with BASE_PATH, then deploy `dist/` to Pages)
 browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router takes over navigation
+          stock: GET /api/stock (live from Odoo)      checkout: POST /api/order (sale order in Odoo, Mollie)
 ```
 
 * **Prerender at build time.** Page templates turn the JSON into finished HTML for every
   locale × page. Web components only *enhance* that HTML with behaviour; they never render the first
-  view, except for the cart grid, the checkout order summary, the order status and the custom-size dialog, whose content depends on client state.
-* **Odoo is the back office.** Products, stock, customers, sale orders and invoices live in Odoo (Odoo Online, Custom
+  view, except for the cart grid, the checkout order summary, the order status and the custom-size dialog, whose content depends on client state, and stock, which is never baked.
+* **Odoo is the back office and the only database.** Products, stock, orders, customers and invoices live in Odoo; the
+  site has no database of its own (Odoo Online, Custom
   plan: the JSON-2 API and custom fields need it; locally Odoo 20 Community from `docker-compose.odoo.yml`). No custom
   Python in Odoo: only configuration records (custom `x_fw_*` fields, a "Website" tab on the product form, automation
   rules), all written by `build/odoo-seed.mjs`. `src/js/odoo.js` holds the JSON-2 client and every Odoo name the site
-  relies on (`FIELDS`, `ATTRIBUTES`, `CODES`). Credentials: `ODOO_URL`, `ODOO_DB`, `ODOO_API_KEY` (`.cloudflare.env` for
+  relies on (`FIELDS`, `ORDER_FIELDS`, `ATTRIBUTES`, `CODES`). Credentials: `ODOO_URL`, `ODOO_DB`, `ODOO_API_KEY` (`.cloudflare.env` for
   the build, `.dev.vars` for Functions, repo and Pages secrets in production).
 * **Products.** `build/products.mjs` reads every product template with `x_fw_online` (shop order = `sequence`, id =
   internal reference `default_code`), maps it to the shape `model.json` describes and validates it, so a bad edit in Odoo
   fails the build instead of the page. Finishes are the "Afwerking" attribute (stable id = `x_fw_code` on the value, swatch
   = its colour), heights the "Hoogte" attribute (surcharge = price extra, must be index × step), related products the
-  optional products, home hero / "new in the collection" the `x_fw_home_hero`/`x_fw_home_new` flags. Images are downloaded
+  optional products, home hero / "new in the collection" the `x_fw_home_hero`/`x_fw_home_new` flags, `stocked` the
+  template's `is_storable`. Images are downloaded
   into `.cache/products/` and shipped under `/media/products/`. Without Odoo credentials the build fails.
-* **Rebuild.** Odoo automation rules post product and stock changes to `functions/api/odoo/webhook.js`
-  (`?token=ODOO_WEBHOOK_TOKEN`). It answers at once and then syncs stock and, for product changes (or a product whose
-  availability changed), starts `pages.yml` and `cloudflare.yml` through the GitHub App (`functions/_lib/github.js`).
-* **Stock.** Odoo holds stock; the D1 table `stock` (schema in `migrations/`) is the copy the site prerenders and the
-  checkout lock. No row is made to order (template not storable), a number is limited, `0` is sold out. The webhook sets
-  each row to Odoo's free quantity (summed over variants) minus what D1 orders still hold (pending, or paid and not yet in
-  Odoo). The build reads D1 through the REST API (`CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`; a local build without
-  them treats every product as made to order; `npm run dev` sets `STOCK_DB=.dev.db` and bakes the local copy) and
-  `<fw-cart-control data-stock>` caps the cart per product; pages never fetch it. A sold-out product cannot be added; in
-  the cart its tile is greyed with a "sold out" banner and a remove action, and it leaves the subtotal. At checkout it is
-  greyed in the summary and left out of the total; paying while it is in the cart, or a 409 from `/api/order` (stock gone
-  since the build), shows a notice under the pay button that removes the sold-out lines in one go. `.github/workflows/odoo-sync.yml` resyncs nightly and retries paid orders not yet in Odoo.
+* **Rebuild.** Odoo automation rules post product changes to `functions/api/odoo/webhook.js` (`?token=ODOO_WEBHOOK_TOKEN`),
+  which answers 202 and starts `pages.yml` and `cloudflare.yml` through the GitHub App (`functions/_lib/github.js`). Stock
+  changes rebuild nothing.
+* **Stock.** Odoo holds it and pages fetch it; the Odoo key never reaches the browser. `/api/stock` (`functions/api/stock.js`)
+  answers `{ stock: { <product>: n } }`: Odoo's free quantity (on hand minus reserved) of every online storable template,
+  summed over its variants, cached 15 s at the edge. The build bakes only `stocked: true` (from `is_storable`); without it
+  a product is made to order. In the browser `stock` in `src/js/store.js` fetches once per 30 s and fires `stock:change`;
+  `stock.of(product)` is `undefined` while loading, `null` for made to order (or when the call failed: the checkout still
+  guards), else the number. Stocked "add" buttons render disabled until it arrives; `<fw-cart-control data-stocked>` caps
+  the cart per product, and `<fw-product-card>` shows "n in stock" only when 3 or fewer are left (`LOW_STOCK`). A sold-out product cannot be added; in the cart its tile
+  is greyed with a "sold out" banner and a remove action, and it leaves the subtotal. At checkout it is greyed in the
+  summary and left out of the total; paying while it is in the cart, or a 409 from `/api/order`, shows a notice under the
+  pay button that removes the sold-out lines in one go.
 * **Orders.** `<fw-checkout>` posts the cart keys and form values to `/api/order` (`functions/api/order/[[path]].js`),
   which is the authority: it re-prices every line from `dist/data/catalog.json` (the browser catalog, written by the build
-  and bundled into the Function), validates the details against `site.limits` and the delivery countries, and in one D1
-  `batch()` reserves stock per product and inserts the `orders` row (`migrations/0002_orders.sql`). The `CHECK (quantity >= 0)`
-  on `stock` makes an oversold line fail the batch, so nothing is reserved and the answer is 409 with what is left. It then
-  creates a Mollie payment and the browser goes to Mollie's checkout. Mollie returns the visitor to the `order` page
-  (`<fw-order>` polls `/api/order/<id>`, clears the paid lines from the cart) and calls `/api/order/webhook`; both read the
-  payment from Mollie, mark the order paid or release its stock (only while it is still pending). A paid order then, once
-  each: emails the shop (`notified`, Resend) and goes into Odoo (`odoo`, `functions/_lib/odoo-order.js`): customer, confirmed
-  sale order (`client_order_ref` = order id), posted invoice with the terms, payment in the Mollie journal, and Odoo emails
-  the invoice to the customer. Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook
-  answers 500 and Mollie retries.
+  and bundled into the Function) and validates the details against `site.limits` and the delivery countries. It then
+  creates the customer and a sale order in Odoo (`functions/_lib/odoo-order.js`; `client_order_ref` = order id, the order
+  as JSON in `x_fw_order`, `x_fw_status` = `pending`) and confirms it: Odoo reserves the stock (delivery type reserves at
+  confirmation; concurrent orders serialise on the stock rows). Any stocked, not custom-sized line that Odoo could not
+  reserve in full cancels the order and answers 409 with what is left. Otherwise it creates a Mollie payment
+  (`x_fw_payment`) and the browser goes to Mollie's checkout. Mollie returns the visitor to the `order` page (`<fw-order>`
+  polls `/api/order/<id>`, clears the paid lines from the cart) and calls `/api/order/webhook`; both read the payment from
+  Mollie and set `x_fw_status` to paid, or cancel the sale order (releasing the stock; cancelled orders stay in Odoo). The
+  Mollie webhook (on localhost the status poll) then fulfils a paid order: emails the shop once (`x_fw_notified`, sent by Odoo)
+  and invoices it once (`x_fw_done`): posted invoice, payment in the Mollie journal, and Odoo emails the
+  invoice to the customer. Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook answers
+  500 and Mollie retries. `POST /api/order/nightly?token=ODOO_WEBHOOK_TOKEN` (`.github/workflows/odoo-sync.yml`) rechecks
+  pending orders older than a day and retries paid ones not yet notified or invoiced.
+* **Abuse.** `functions/_lib/guard.js`: same-origin check and Turnstile on the contact form; per-IP limits are a Cloudflare
+  WAF rule on the zone (see TODO.md), not code.
 * **Routing.** Every URL is a real file: `/{locale}/{slug}/`, with slugs localised in
   `content/site.json` (`/nl/winkel/`, `/en/shop/`). `src/js/router.js` makes it feel like a SPA: it
   intercepts same-origin links, prefetches on hover, focus or touch, swaps `<body>` in place
@@ -135,24 +144,29 @@ build/
   build.mjs        prerender, hash, import map, inline CSS, SW, _headers, root redirect
   products.mjs     reads products from Odoo, maps them to model.json and validates them (`make validate-products`)
   odoo-seed.mjs    Odoo configuration as code, safe to rerun: custom fields and views, delivery product, Mollie journal,
-                   automation rule webhooks (ODOO_WEBHOOK_URL), invoice terms. `--import <dir>` also loads products from a
-                   content folder of the old git layout (one-time migration: `git archive 35f2acc content`)
+                   website order fields on sale.order, automation rule webhooks (ODOO_WEBHOOK_URL), and the sale tax
+                   "21% incl. website": a price-included copy of the company's default 21% sale tax, the only sale tax on the
+                   delivery product and every imported product (shop prices include VAT, the company default excludes it).
+                   `--terms` also prints the shop's terms on every invoice of the company. `--env <file>` picks the
+                   credentials (default `.dev.vars`; the real Odoo is in the gitignored `.odoo.env`).
+                   `--import <dir>` also loads products from a content folder of the old git layout (one-time migration:
+                   `git archive 35f2acc content`), with `--stock <file.json>` (`{ "<product>": n }`) their stock
   check.mjs        validates dist/: ids, data-component, BEM, hreflang, budgets
   serve.mjs        dev server with rebuild-on-change; forwards /api/* to functions.mjs
   functions.mjs    local Pages Functions runtime for `npm run dev` (port 8788, restarted by `node --watch`): routes
-                   `functions/` like Cloudflare, D1 as SQLite in `.dev.db` (migrations applied on start), env from `.dev.vars`;
-                   without RESEND_API_KEY it prints emails to the terminal instead of sending them
+                   `functions/` like Cloudflare, env from `.dev.vars` (Odoo is the local Docker Odoo);
+                   `SHOP_EMAIL` overrides the shop's address for order and contact emails (testing)
   dom-audit.js     browser-side audit of the live DOM (paste into Playwright evaluate)
-migrations/        D1 schema for the `flowwood` database (`cf d1 migrations apply <database-id>`)
 functions/
-  api/odoo/webhook.js  Odoo automation rules post here (see Rebuild and Stock). Env: ODOO_*, ODOO_WEBHOOK_TOKEN,
+  api/stock.js     GET: live stock from Odoo (see Stock). Env: ODOO_*.
+  api/odoo/webhook.js  Odoo automation rules post here (see Rebuild). Env: ODOO_WEBHOOK_TOKEN,
                    GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8), GITHUB_REPO; without the GitHub App it only logs.
   api/order/[[path]].js  orders (Cloudflare Pages only, see Orders): POST /api/order, GET /api/order/<id>, POST
-                   /api/order/webhook (Mollie). Bindings/env: DB (D1 `flowwood`), MOLLIE_API_KEY, RESEND_API_KEY, ODOO_* (without them
-                   the Odoo push is skipped with a warning).
-  api/contact.js   Cloudflare Pages Function (not run by GitHub Pages): the contact form posts here; it emails site.contact.email via
-                   Resend and 303-redirects back to #contact__status--sent or --failed (shown with :target,
-                   so the form works without JS; <fw-contact> posts with fetch instead and keeps the text on failure). Secret: RESEND_API_KEY (Cloudflare env, locally in .dev.vars).
+                   /api/order/webhook (Mollie), POST /api/order/nightly. Env: ODOO_*, MOLLIE_API_KEY, SHOP_EMAIL (optional),
+                   ODOO_WEBHOOK_TOKEN (nightly).
+  api/contact.js   Cloudflare Pages Function (not run by GitHub Pages): the contact form posts here; it saves a lead in
+                   Odoo CRM, lets Odoo email site.contact.email and 303-redirects back to #contact__status--sent or --failed (shown with :target,
+                   so the form works without JS; <fw-contact> posts with fetch instead and keeps the text on failure). Env: ODOO_*, TURNSTILE_SECRET_KEY, SHOP_EMAIL (optional).
 ```
 
 ## Naming: BEM everywhere
@@ -234,8 +248,10 @@ Every block is designed and verified at three viewports. A change is not done un
   checkout goes to Mollie's test checkout, where you pick the outcome, and back to the order page, which reads the
   status from Mollie (Mollie cannot reach a localhost webhook, so the Function leaves it out there).
 * Local Odoo: `docker compose -f docker-compose.odoo.yml up -d`, then http://localhost:8069 (admin/admin, database
-  `flowwood`). `node build/odoo-seed.mjs` (re)applies the configuration; with `ODOO_WEBHOOK_URL` in `.dev.vars` pointing to
-  `http://host.docker.internal:8788/api/odoo/webhook?token=…`, stock changes in Odoo update `.dev.db` while `npm run dev` runs.
+  `flowwood`); it needs the languages nl_NL and en_US (`ODOO_LANG`) active and a default sale tax of 21%.
+  `node build/odoo-seed.mjs` (re)applies the configuration; with `ODOO_WEBHOOK_URL` in `.dev.vars` pointing to
+  `http://host.docker.internal:8788/api/odoo/webhook?token=…`, product changes in Odoo reach the local webhook while
+  `npm run dev` runs. Stock and orders always go to the local Odoo.
 * `npm run check`: build and validate the output
 * `make validate-products`: check every Odoo product against `model.json` (all problems at once, no build)
 * `make check`: `make validate-products`, then `npm run check`

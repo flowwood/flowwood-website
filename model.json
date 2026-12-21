@@ -48,6 +48,7 @@
     "id": { "$ref": "#/$defs/id", "description": "Unique and permanent, the product's internal reference in Odoo: it is the product's web address (/nl/winkel/<id>/) and is stored in visitors' carts." },
     "name": { "type": "string", "minLength": 1, "description": "Product name, the same in every language." },
     "tone": { "enum": ["dark", "light"], "description": "Brightness of the lower left of the main photo; the home hero picks its text colour from it." },
+    "stocked": { "enum": [true], "description": "Stock is tracked in Odoo (the product is storable): pages load its free quantity from /api/stock, show what is left and sell no more. Without it the product is made to order." },
     "image": { "$ref": "#/$defs/image", "description": "Main photo: product cards, hero, shop and the first photo on the product page." },
     "altImage": { "$ref": "#/$defs/image", "description": "Second photo: shown when hovering a product card, and second on the product page." },
     "heroImage": { "$ref": "#/$defs/image", "description": "Optional photo for the highlight carousel at the top of the home page, when the product is featured there. Without it the main photo is used." },

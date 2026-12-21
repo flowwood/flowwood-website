@@ -15,12 +15,9 @@ Pages settings, the base path becomes empty automatically.
 
 **Contact form:** `functions/api/contact.js` is a Cloudflare Pages Function. GitHub Pages only serves
 static files, so on GitHub Pages the form cannot send and shows its fallback message pointing to
-`info@flowwood.be`. To make it send, host the site (or just the function) on Cloudflare Pages:
-1. In Resend, verify the domain `flowwood.be` (DNS records) so it may send as `website@flowwood.be`.
-2. In Cloudflare Pages → Settings → Variables and Secrets, add the secret `RESEND_API_KEY`.
-
-Local test of the function: `npm run build`, put `RESEND_API_KEY=…` in `.dev.vars` (git-ignored), then
-`npx wrangler pages dev dist`.
+`info@flowwood.be`. To make it send, host the site (or just the function) on Cloudflare Pages and,
+in Cloudflare Pages → Settings → Variables and Secrets, add `ODOO_URL`, `ODOO_DB`, `ODOO_API_KEY` and
+`TURNSTILE_SECRET_KEY`. Each message becomes a lead in Odoo CRM and Odoo emails the shop.
 
 - **Products, stock and invoicing live in Odoo.** The client edits products in Odoo (the "Website" tab holds the
   site-only fields); every change rebuilds the site through a webhook. The build needs `ODOO_URL`, `ODOO_DB` and

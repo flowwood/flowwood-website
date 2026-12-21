@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,6 +24,12 @@ const cspHash = (text) => `'sha256-${createHash('sha256').update(text).digest('b
 const sourcesOf = (csp, directive) => csp.match(new RegExp(`(?:^|; )${directive} ([^;]*)`))?.[1].split(' ') ?? [];
 
 const walk = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+
+const ENV_FILES = ['.dev.vars', '.cloudflare.env', '.odoo.env'].map((f) => join(ROOT, f)).filter(existsSync);
+const SECRET_NAME = /(?:KEY|TOKEN|SECRET)$/;
+const SECRET_MIN_LENGTH = 8;
+const envs = [process.env, ...(await Promise.all(ENV_FILES.map(async (f) => parseEnv(await readFile(f, 'utf8')))))];
+const secrets = envs.flatMap((env) => Object.entries(env)).filter(([name, value]) => SECRET_NAME.test(name) && value.length >= SECRET_MIN_LENGTH);
 
 const problems = [];
 const files = await walk(DIST);
@@ -75,6 +83,8 @@ for (const file of pages) {
 }
 
 for (const f of files) {
+  const content = await readFile(f, 'latin1');
+  for (const [name, value] of secrets) if (content.includes(value)) problems.push(`${f.slice(DIST.length)}: contains the secret ${name}`);
   const gz = gzipSync(await readFile(f)).length;
   if (f.includes('/fonts/') && gz > GZIP_BUDGET.font) problems.push(`${f.slice(DIST.length)}: font ${gz} B > ${GZIP_BUDGET.font}`);
   if (f.includes('/media/') && gz > GZIP_BUDGET.image) problems.push(`${f.slice(DIST.length)}: image ${gz} B > ${GZIP_BUDGET.image}`);

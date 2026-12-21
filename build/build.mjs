@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -42,44 +41,6 @@ const readJson = async (p) => JSON.parse(await readFile(join(ROOT, p), 'utf8'));
 
 const CLOUDFLARE_ENV = join(ROOT, '.cloudflare.env');
 if (existsSync(CLOUDFLARE_ENV)) process.loadEnvFile(CLOUDFLARE_ENV);
-
-const STOCK_DATABASE = 'flowwood';
-
-async function d1(path, init = {}) {
-  const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
-  if (!token || !account) throw new Error('stock: set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (or .cloudflare.env) to read stock from D1');
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-  });
-  const body = await response.json();
-  if (!body.success) throw new Error(`stock: D1 ${response.status} ${body.errors.map((e) => e.message).join('; ')}`);
-  return body.result;
-}
-
-const hasStockCredentials = () => Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID);
-const NO_STOCK = new Map();
-
-const localStock = (file) => new Map(new DatabaseSync(file, { readOnly: true }).prepare('SELECT product, quantity FROM stock').all().map((r) => [r.product, r.quantity]));
-
-async function readStock() {
-  if (process.env.STOCK_DB) return localStock(join(ROOT, process.env.STOCK_DB));
-  if (!hasStockCredentials() && !process.env.CI) {
-    console.warn('stock: no Cloudflare credentials, building with every product made to order (local only, CI fails)');
-    return NO_STOCK;
-  }
-  const database = (await d1(`?name=${STOCK_DATABASE}`)).find((db) => db.name === STOCK_DATABASE);
-  if (!database) throw new Error(`stock: no D1 database named "${STOCK_DATABASE}"`);
-  const [{ results }] = await d1(`/${database.uuid}/query`, { method: 'POST', body: JSON.stringify({ sql: 'SELECT product, quantity FROM stock' }) });
-  return new Map(results.map((r) => [r.product, r.quantity]));
-}
-
-function withStock(catalog, stock) {
-  const ids = new Set(catalog.products.map((p) => p.id));
-  const unknown = [...stock.keys()].filter((id) => !ids.has(id));
-  if (unknown.length) console.warn(`stock: ignoring row(s) for product(s) not online: ${unknown.join(', ')}`);
-  return { ...catalog, products: catalog.products.map((p) => ({ ...p, stock: stock.get(p.id) ?? null })) };
-}
 
 const siteSource = await readJson('content/site.json');
 const odoo = await readProducts();
@@ -401,7 +362,7 @@ await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST, { recursive: true });
 await hashStaticAssets();
 const content = { ...withHashedMedia(site), origin: ORIGIN, basePath: BASE };
-const catalogContent = withHashedMedia(withStock(catalogData, await readStock()));
+const catalogContent = withHashedMedia(catalogData);
 await emitDataModules();
 await hashBrowserJs();
 const importMap = JSON.stringify({ imports: Object.fromEntries([...hashedUrlOf].filter(([u]) => u.endsWith('.js')).map(([u, url]) => [atBase(u), url])) });

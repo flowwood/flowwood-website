@@ -1,7 +1,9 @@
 import { FwElement, page } from '../../js/element.js';
 import { bem, esc } from '../../js/bem.js';
-import { cart, config } from '../../js/store.js';
+import { cart, config, stock } from '../../js/store.js';
 import { describe } from '../../js/catalog.js';
+
+const LOW_STOCK = 3;
 
 customElements.define(
   'fw-product-card',
@@ -13,8 +15,21 @@ customElements.define(
       this.on('click', '[data-line]', (e, el) => this.pickLine(el.dataset.line));
       addEventListener('config:change', (e) => e.detail.id === id && this.reflect(e.detail.value), { signal: this.signal });
       addEventListener('cart:change', () => this.hasCartLines() && this.current().then((c) => this.reflect(c)), { signal: this.signal });
+      if (this.$('.product-card__stock')) this.showStock();
       if (config.get(id)) this.reflect(config.get(id));
       else if (this.hasCartLines()) this.current().then((c) => this.reflect(c));
+    }
+
+    showStock() {
+      const line = this.$('.product-card__stock');
+      const show = () => {
+        const level = stock.of({ id: this.dataset.product, stocked: true });
+        line.hidden = !(level > 0 && level <= LOW_STOCK);
+        if (!line.hidden) line.textContent = line.dataset.label.replace('{count}', level);
+      };
+      addEventListener('stock:change', show, { signal: this.signal });
+      show();
+      stock.refresh();
     }
 
     hasCartLines() {

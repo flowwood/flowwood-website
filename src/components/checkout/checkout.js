@@ -1,5 +1,5 @@
 import { FwElement, page, reflectValidity } from '../../js/element.js';
-import { cart, details } from '../../js/store.js';
+import { cart, details, stock } from '../../js/store.js';
 import { sum } from '../../js/catalog.js';
 import { checkoutErrors, checkoutLines, checkoutSuggestions } from './checkout.template.js';
 
@@ -133,9 +133,16 @@ customElements.define(
       addEventListener('pageshow', () => (this.$('.checkout__submit').disabled = false), { signal: this.signal });
       this.ctx = await page();
       if (this.signal.aborted) return;
-      this.soldOut = new Set(this.ctx.catalog.data.products.filter((p) => p.stock === 0).map((p) => p.id));
+      this.soldOut = new Set();
       this.on('click', '.checkout__sold-out-remove', () => this.clearSoldOut());
       addEventListener('cart:change', () => this.render(), { signal: this.signal });
+      addEventListener('stock:change', () => this.stockLoaded(), { signal: this.signal });
+      this.stockLoaded();
+      stock.refresh();
+    }
+
+    stockLoaded() {
+      for (const p of this.ctx.catalog.data.products) if (stock.of(p) === 0) this.soldOut.add(p.id);
       this.render();
     }
 

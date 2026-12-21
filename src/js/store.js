@@ -50,6 +50,32 @@ export const cart = {
   },
 };
 
+const STOCK_URL = new URL('../api/stock', import.meta.url);
+const STOCK_FRESH_MS = 30_000;
+let levels;
+let loadedAt = 0;
+let loading = null;
+
+const fetchLevels = () =>
+  fetch(STOCK_URL, { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`stock ${r.status}`))))
+    .then((body) => body.stock)
+    .catch(() => null);
+
+export const stock = {
+  of: ({ id, stocked }) => (!stocked ? null : levels === undefined ? undefined : (levels?.[id] ?? null)),
+  refresh() {
+    if (loading || Date.now() - loadedAt < STOCK_FRESH_MS) return loading ?? Promise.resolve();
+    loading = fetchLevels().then((next) => {
+      levels = next;
+      loadedAt = Date.now();
+      loading = null;
+      emit('stock:change', { levels });
+    });
+    return loading;
+  },
+};
+
 const configsById = new Map();
 export const config = {
   get: (id) => configsById.get(id),

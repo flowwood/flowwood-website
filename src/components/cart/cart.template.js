@@ -78,7 +78,7 @@ export function cartTiles(ctx, { groups, open = '', adding = false }) {
     .join('');
 }
 
-export const isSoldOut = (g) => g.product.stock === 0;
+export const isSoldOut = (g) => g.level === 0;
 
 function frame(g, { style, mods, keys, removeLabel }, inner) {
   const p = g.product;
@@ -123,7 +123,7 @@ function singleTile(ctx, g, style) {
     <span ${b('line-total', { key: k, cls: 'figure' })}>${esc(i18n.money(l.price * l.qty))}</span>
     <span ${b('line-detail', { key: k })}>${l.qty} × ${esc(i18n.money(l.price))} · ${esc(d.size)}</span>
   </div>
-  ${cartControl(ctx, { key: l.key, name: p.name, instance: l.key, variant: 'tile', qty: l.qty, stock: p.stock })}`,
+  ${cartControl(ctx, { key: l.key, name: p.name, instance: l.key, variant: 'tile', qty: l.qty, stocked: p.stocked })}`,
   );
 }
 
@@ -150,7 +150,7 @@ function groupTile(ctx, g, style, open, adding) {
         <span ${b('row-total', { key: r, cls: 'figure' })}>${esc(i18n.money(l.price * l.qty))}</span>
       </div>
       <div ${b('row-actions', { key: r })}>
-        ${cartControl(ctx, { key: l.key, name: `${p.name} ${size}`, instance: l.key, variant: 'row', qty: l.qty, stock: p.stock })}
+        ${cartControl(ctx, { key: l.key, name: `${p.name} ${size}`, instance: l.key, variant: 'row', qty: l.qty, stocked: p.stocked })}
         <button ${b('row-remove', { key: r, cls: 'hit' })} type="button" data-remove-line="${esc(l.key)}" aria-label="${t('remove', { name: p.name, details: size })}">${t('removeLine')}</button>
       </div>
     </div>`;
@@ -164,7 +164,7 @@ function groupTile(ctx, g, style, open, adding) {
         <button ${b('size', { key: `${k}-custom`, cls: 'hit' })} type="button" data-custom="${k}" data-finish="${esc(last.finish)}" aria-label="${t('addCustom', { name: p.name })}">${esc(i18n.t('common.custom'))}</button>
       </div>
       <button ${b('sizes-close', { key: k, cls: 'button button--icon hit' })} type="button" data-adding aria-label="${t('closeSizes')}">×</button>`
-    : `<button ${b('another', { key: k, cls: 'eyebrow hit' })} type="button" data-adding aria-expanded="false"${p.stock != null && sum(g.lines, (l) => l.qty) >= p.stock ? ' disabled' : ''}><span ${b('another-icon', { key: k })} aria-hidden="true">+</span>${t('anotherSize')}</button>`;
+    : `<button ${b('another', { key: k, cls: 'eyebrow hit' })} type="button" data-adding aria-expanded="false"${g.level === undefined || sum(g.lines, (l) => l.qty) >= (g.level ?? Infinity) ? ' disabled' : ''}><span ${b('another-icon', { key: k })} aria-hidden="true">+</span>${t('anotherSize')}</button>`;
 
   return frame(
     g,

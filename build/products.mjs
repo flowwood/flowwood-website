@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ATTRIBUTES, FIELDS, ODOO_LANG, createOdoo } from '../src/js/odoo.js';
+import { ATTRIBUTES, FIELDS, ODOO_LANG, PATIENT, createOdoo } from '../src/js/odoo.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MODEL = 'model.json';
@@ -97,7 +97,7 @@ const PHOTOS = [
   { key: 'heroImage', field: FIELDS.heroImage, position: FIELDS.heroImagePosition, suffix: '-hero' },
 ];
 const TEXTS = { summary: 'description_sale', description: FIELDS.description, dimensions: FIELDS.dimensions, materials: FIELDS.materials, care: FIELDS.care, availability: FIELDS.availability };
-const TEMPLATE_FIELDS = ['default_code', 'name', 'list_price', 'optional_product_ids', FIELDS.tone, FIELDS.shape, FIELDS.width, FIELDS.homeHero, FIELDS.homeNew, ...PHOTOS.flatMap((p) => [p.field, p.position])];
+const TEMPLATE_FIELDS = ['default_code', 'name', 'list_price', 'optional_product_ids', 'is_storable', FIELDS.tone, FIELDS.shape, FIELDS.width, FIELDS.homeHero, FIELDS.homeNew, ...PHOTOS.flatMap((p) => [p.field, p.position])];
 const ONLINE = [[FIELDS.online, '=', true]];
 const BY_SEQUENCE = { order: 'sequence, id' };
 
@@ -106,7 +106,7 @@ const idOf = (many2one) => many2one[0];
 const bytesOf = (binary) => binary && Buffer.from(binary.content, 'base64');
 
 function connect() {
-  const odoo = createOdoo(process.env);
+  const odoo = createOdoo(process.env, PATIENT);
   if (!odoo) throw new Error('products: set ODOO_URL, ODOO_DB and ODOO_API_KEY (or .cloudflare.env) to read products from Odoo');
   return odoo;
 }
@@ -186,6 +186,7 @@ async function productOf(odoo, data, template, codeOf, errors) {
     id: template.default_code,
     name: template.name,
     tone: template[FIELDS.tone],
+    ...(template.is_storable && { stocked: true }),
     ...photos,
     ...texts,
     ...sizeOf(template, heights),

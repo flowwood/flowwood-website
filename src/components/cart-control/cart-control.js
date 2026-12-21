@@ -1,6 +1,6 @@
 import { FwElement } from '../../js/element.js';
-import { stockLeft } from '../../js/catalog.js';
-import { cart } from '../../js/store.js';
+import { productOfKey, stockLeft } from '../../js/catalog.js';
+import { cart, stock } from '../../js/store.js';
 
 customElements.define(
   'fw-cart-control',
@@ -17,11 +17,17 @@ customElements.define(
       this.on('click', '.cart-control__add, .cart-control__inc', () => this.available() && cart.add(this.dataset.key));
       this.on('click', '.cart-control__dec', () => this.decrement());
       addEventListener('cart:change', () => this.render(), { signal: this.signal });
+      addEventListener('stock:change', () => this.render(), { signal: this.signal });
       this.render();
+      if ('stocked' in this.dataset) stock.refresh();
+    }
+
+    level() {
+      return stock.of({ id: productOfKey(this.dataset.key), stocked: 'stocked' in this.dataset });
     }
 
     available() {
-      return !('stock' in this.dataset) || stockLeft(Number(this.dataset.stock), this.dataset.key, cart.lines) > 0;
+      return stockLeft(this.level(), this.dataset.key, cart.lines) > 0;
     }
 
     attributeChangedCallback() {
@@ -38,7 +44,7 @@ customElements.define(
     showAvailability(available) {
       this.add.disabled = !available;
       if (!('labelSoldOut' in this.dataset)) return;
-      const [html, label] = available ? this.addContent : [this.dataset.labelSoldOut, this.dataset.labelSoldOutNamed];
+      const [html, label] = available || this.level() === undefined ? this.addContent : [this.dataset.labelSoldOut, this.dataset.labelSoldOutNamed];
       if (this.add.innerHTML !== html) this.add.innerHTML = html;
       this.add.ariaLabel = label;
     }
