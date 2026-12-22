@@ -6,19 +6,13 @@ const coverShape = (index) => COVER_SHAPES[index % COVER_SHAPES.length];
 
 const photoAlt = (i18n, p, n) => i18n.t('projects.photoAlt', { title: i18n.loc(p.title), n, total: p.images.length });
 
-const meta = (b, i18n, p, key) =>
-  `<p ${b('meta', { key })}>${esc(i18n.loc(p.category))} · ${esc(i18n.t('projects.photos', { n: p.images.length }))}</p>`;
-
 function card(b, { i18n }, p, index) {
   const key = p.id;
   const shape = coverShape(index);
   return `<li ${b('item', { key, mods: { [shape]: true } })} data-reveal>
     <a ${b('link', { key })} href="${i18n.url('projects', i18n.locale, p.id)}">
       <div ${b('media', { key, cls: 'media', mods: { [shape]: true } })}>${img(p.images[0], { attrs: b('image', { key }), alt: photoAlt(i18n, p, 1), priority: index === 0 ? true : index > 1 && 'low' })}</div>
-      <div ${b('caption', { key })}>
-        <h2 ${b('name', { key, cls: 'product-name' })}><span ${b('number', { key })}>${number(index)}</span>${esc(i18n.loc(p.title))}</h2>
-        ${meta(b, i18n, p, key)}
-      </div>
+      <h2 ${b('name', { key, cls: 'product-name' })}><span ${b('number', { key })}>${number(index)}</span>${esc(i18n.loc(p.title))}</h2>
       <p ${b('summary', { key })}>${esc(i18n.loc(p.summary))}</p>
     </a>
   </li>`;
@@ -39,10 +33,7 @@ export function projects(ctx) {
   const b = bem('projects');
   return `<section ${b()} aria-labelledby="${b.id('title')}">
   <header ${b('header')}>
-    <div ${b('heading')}>
-      <p ${b('eyebrow', { cls: 'eyebrow' })}>${esc(i18n.t('menuBar.projects'))}</p>
-      <h1 ${b('title')}>${esc(i18n.t('projects.title'))}</h1>
-    </div>
+    <h1 ${b('title')}>${esc(i18n.t('projects.title'))}</h1>
     <p ${b('intro')}>${esc(i18n.t('projects.intro'))}</p>
   </header>
   <ol ${b('grid')}>
@@ -92,10 +83,7 @@ export function project(ctx, p) {
     <nav ${b('breadcrumb', { cls: 'breadcrumb' })} aria-label="${esc(i18n.t('product.breadcrumb'))}">
       <a ${b('crumb', { key: 'projects', cls: 'breadcrumb__link hit' })} href="${i18n.url('projects')}">${esc(i18n.t('menuBar.projects'))}</a><span ${b('crumb-separator')} aria-hidden="true">/</span><span ${b('crumb', { key: 'current', cls: 'breadcrumb__current' })} aria-current="page">${esc(i18n.loc(p.title))}</span>
     </nav>
-    <div ${b('heading')}>
-      <p ${b('eyebrow', { cls: 'eyebrow' })}>${number(index)} · ${esc(i18n.loc(p.category))}</p>
-      <h1 ${b('title', { cls: 'product-name', mods: detail })}>${esc(i18n.loc(p.title))}</h1>
-    </div>
+    <h1 ${b('title', { cls: 'product-name', mods: detail })}>${esc(i18n.loc(p.title))}</h1>
     <p ${b('intro')}>${esc(i18n.loc(p.summary))}</p>
   </header>
   <div ${b('hero', { cls: 'media' })}>${img(p.images[0], { attrs: b('hero-image'), alt: photoAlt(i18n, p, 1), priority: true })}</div>

@@ -1929,10 +1929,6 @@
         "en": "From private clients with a dream kitchen to architects and developers looking for perfect bespoke work: a selection of what we have made in recent years.",
         "nl": "Van particuliere opdrachtgevers met een droomkeuken tot architecten en projectontwikkelaars die perfect maatwerk zoeken: een greep uit wat we de voorbije jaren mochten maken."
       },
-      "photos": {
-        "en": "{n} photos",
-        "nl": "{n} foto's"
-      },
       "photoAlt": {
         "en": "{title}, photo {n} of {total}",
         "nl": "{title}, foto {n} van {total}"

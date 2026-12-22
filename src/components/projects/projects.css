@@ -7,8 +7,6 @@
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end;
   gap: 24px clamp(32px, 4vw, 72px); margin-bottom: clamp(40px, 4.5vw, 72px);
 }
-.projects__heading { display: flex; flex-direction: column; gap: 18px; }
-.projects__eyebrow { color: var(--c-subtle); }
 .projects__title { font-size: clamp(48px, 6.4vw, 104px); line-height: 0.95; letter-spacing: var(--tracking-display); text-wrap: balance; }
 .projects__intro { max-width: 520px; font-size: 16px; line-height: 1.65; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 
@@ -24,10 +22,8 @@
 .projects__media--narrow { aspect-ratio: 4 / 5; }
 .projects__image { transition: transform 0.9s var(--ease-out); }
 .projects__link:hover .projects__image { transform: scale(1.04); }
-.projects__caption { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 6px; }
-.projects__name { display: flex; align-items: baseline; gap: 14px; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; }
+.projects__name { display: flex; padding-top: 6px; align-items: baseline; gap: 14px; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; }
 .projects__number { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; color: var(--c-brand); }
-.projects__meta { flex: none; font-family: var(--f-mono); font-size: 12px; color: var(--c-subtle); }
 .projects__summary { max-width: 520px; font-size: 15px; line-height: 1.6; font-weight: 400; color: var(--c-muted); text-wrap: pretty; }
 .projects__link:hover .projects__name { color: var(--c-brand); }
 
@@ -87,7 +83,6 @@
   .projects__grid { grid-template-columns: minmax(0, 1fr); }
   .projects__item--wide, .projects__item--narrow { grid-column: auto; }
   .projects__media--narrow { aspect-ratio: 4 / 3; }
-  .projects__caption { flex-direction: column; gap: 6px; }
   .projects__hero { aspect-ratio: 4 / 3; margin-inline: calc(-1 * var(--gutter)); width: auto; }
   .projects__photos { grid-template-columns: minmax(0, 1fr); }
   .projects__photo:last-child:nth-child(odd) { aspect-ratio: 3 / 2; }
