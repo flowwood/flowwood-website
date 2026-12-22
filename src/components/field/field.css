@@ -28,6 +28,7 @@
   content: '!'; flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 2px;
   border-radius: 50%; background: var(--c-brand); color: var(--c-paper); font-size: 11px; font-weight: 600;
 }
+.field:not(:has(.field__error)) { padding-bottom: calc(var(--error-line) + 4px); }
 .field:has(.field__input:user-invalid) .field__error, .field:has(.field__input[aria-invalid='true']) .field__error { visibility: visible; }
 
 @supports (appearance: base-select) {

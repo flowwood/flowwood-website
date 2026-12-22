@@ -22,7 +22,7 @@ customElements.define(
   class extends FwElement {
     async setup() {
       const id = new URLSearchParams(location.search).get('id') || '';
-      if (!ORDER_ID.test(id)) return this.show('pending');
+      if (!ORDER_ID.test(id)) return this.show('missing');
       for (let poll = 0; poll < POLLS; poll++) {
         const result = await statusOf(id, this.signal);
         if (this.signal.aborted) return;

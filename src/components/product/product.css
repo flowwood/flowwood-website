@@ -74,7 +74,7 @@
 .product__note { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: var(--product-tile-pad); background: var(--c-panel); }
 .product__note-body {
   display: flex; flex-direction: column; gap: 10px; max-width: 42ch;
-  font-size: 15px; line-height: 1.6; font-weight: 300; color: var(--c-ink-soft); text-wrap: pretty; overflow-wrap: break-word;
+  font-size: 15px; line-height: 1.6; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; overflow-wrap: break-word;
 }
 .product__specs { display: flex; flex-direction: column; margin: 0; }
 .product__spec { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 5px 0; border-bottom: 1px dashed var(--c-rule); }

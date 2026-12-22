@@ -10,7 +10,7 @@
 .product-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .product-card__titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .product-card__name { font-size: 24px; }
-.product-card__option { display: block; min-height: 40px; font-size: 14px; line-height: 20px; font-weight: 300; color: var(--c-muted); overflow-wrap: anywhere; }
+.product-card__option { display: block; min-height: 40px; font-size: 14px; line-height: 20px; font-weight: 400; color: var(--c-muted); overflow-wrap: anywhere; }
 .product-card__option:has(+ .product-card__elsewhere:not([hidden])) { min-height: 20px; }
 .product-card__elsewhere { display: flex; min-height: 20px; }
 .product-card__jump { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 20px; color: var(--c-brand); white-space: nowrap; }

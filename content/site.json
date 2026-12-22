@@ -1719,6 +1719,14 @@
         "en": "Back to checkout",
         "nl": "Terug naar afrekenen"
       },
+      "missingLead": {
+        "en": "We can't find an order for this link.",
+        "nl": "We vinden geen bestelling bij deze link."
+      },
+      "missingBody": {
+        "en": "Just came from the payment page? Your confirmation is in your inbox. Otherwise, carry on in the shop.",
+        "nl": "Kom je net van de betaalpagina? Je bevestiging staat in je mailbox. Anders kun je verder kijken in de winkel."
+      },
       "help": {
         "en": "Questions? Call or email us:",
         "nl": "Vragen? Bel of mail ons:"

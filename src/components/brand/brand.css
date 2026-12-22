@@ -11,12 +11,12 @@
   gap: clamp(32px, 4.5vw, 80px); align-items: center;
 }
 .brand__copy { display: flex; flex-direction: column; gap: 22px; max-width: 580px; }
-.brand__eyebrow { color: var(--c-accent); }
+.brand__eyebrow { color: var(--c-brand); }
 .brand__title {
   font-size: clamp(40px, 4.4vw, 72px); line-height: 0.9; letter-spacing: -0.03em;
   text-transform: uppercase; text-wrap: balance;
 }
-.brand__text { font-size: 16px; line-height: 1.7; font-weight: 300; color: var(--c-ink-soft); text-wrap: pretty; }
+.brand__text { font-size: 16px; line-height: 1.7; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 .brand__cta { align-self: flex-start; margin-top: 6px; padding-bottom: 6px; }
 .brand__cta-arrow { font-size: 15px; color: var(--c-accent); }
 .brand__media { aspect-ratio: 5 / 4; max-height: 520px; }
@@ -68,7 +68,7 @@
 .brand__sample:first-child { padding-right: clamp(0px, 4vw, 64px); }
 .brand__sample + .brand__sample { padding-left: clamp(0px, 4vw, 64px); border-left: 1px solid var(--c-rule); }
 .brand__sample-title { font-size: clamp(30px, 3vw, 44px); line-height: 1.05; letter-spacing: -0.02em; }
-.brand__sample-text { max-width: 440px; font-size: 16px; line-height: 1.6; font-weight: 300; color: var(--c-ink-soft); text-wrap: pretty; }
+.brand__sample-text { max-width: 440px; font-size: 16px; line-height: 1.6; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 .brand__sample-cta { margin-top: auto; justify-content: flex-start; }
 
 @media (max-width: 1199px) {

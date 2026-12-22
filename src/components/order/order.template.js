@@ -19,6 +19,7 @@ export function order({ site, catalog, i18n }) {
     ${state('paid', t('paidBody', { from, to }), action('shop', 'shop', t('shop')))}
     ${state('pending', t('pendingBody'))}
     ${state('closed', t('closedBody'), action('checkout', 'checkout', t('retry')))}
+    ${state('missing', t('missingBody'), action('browse', 'shop', t('shop')))}
   </div>
   <p ${b('help')}>${t('help')} <a ${b('help-link', { key: 'phone' })} href="tel:${esc(phone.replace(/\s/g, ''))}">${esc(phone)}</a> · <a ${b('help-link', { key: 'email' })} href="mailto:${esc(email)}">${esc(email)}</a></p>
 </fw-order>`;

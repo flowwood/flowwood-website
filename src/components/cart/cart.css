@@ -81,8 +81,9 @@
 .cart__remove:hover { background: var(--c-ink); color: var(--c-paper); }
 .cart__price {
   left: 12px; bottom: 12px; display: flex; flex-direction: column; justify-content: center; gap: 2px;
-  height: 44px; min-width: 104px; padding: 0 14px; pointer-events: none;
+  min-height: 44px; min-width: 104px; padding: 8px 14px; pointer-events: none;
 }
+.cart__name { font-size: 16px; line-height: 1.15; margin-bottom: 2px; }
 .cart__line-total, .cart__toggle-total { font-size: 17px; font-weight: 400; line-height: 1.1; }
 .cart__tile--zero .cart__line-total { color: var(--c-subtle); }
 .cart__line-detail, .cart__toggle-pieces { font-family: var(--f-mono); font-size: 10px; line-height: 1.2; color: var(--c-muted); white-space: nowrap; }
@@ -91,7 +92,7 @@
   .cart__price { bottom: 64px; }
 }
 
-.cart__toggle { left: 12px; bottom: 12px; display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 14px; }
+.cart__toggle { left: 12px; bottom: 12px; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 8px 14px; }
 .cart__toggle:hover { background: var(--c-option-hover); }
 .cart__toggle-totals { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .cart__toggle-options {

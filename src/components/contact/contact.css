@@ -8,7 +8,7 @@
 .contact__intro-text { display: flex; flex-direction: column; gap: 20px; }
 .contact__eyebrow { color: var(--c-accent); }
 .contact__title { font-size: clamp(44px, 4.4vw, 64px); line-height: 0.95; letter-spacing: -0.03em; }
-.contact__lead { max-width: 420px; font-size: 16px; line-height: 1.6; font-weight: 300; color: var(--c-nav); text-wrap: pretty; }
+.contact__lead { max-width: 420px; font-size: 16px; line-height: 1.6; font-weight: 400; color: var(--c-nav); text-wrap: pretty; }
 
 .contact__channels { --divider: 1px solid color-mix(in srgb, var(--c-paper) 14%, transparent); margin: 0; padding: 0; list-style: none; border-bottom: var(--divider); }
 .contact__channel { border-top: var(--divider); }

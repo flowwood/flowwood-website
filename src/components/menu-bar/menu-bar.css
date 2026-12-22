@@ -49,10 +49,16 @@
 }
 
 @media (max-width: 767px) {
-  .menu-bar { grid-template-columns: auto minmax(0, 1fr); }
+  .menu-bar { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 52px minmax(0, 1fr); }
   .menu-bar__wordmark { padding-left: var(--gutter-bar); }
-  .menu-bar__inner { gap: 10px; padding-left: 10px; letter-spacing: 0.02em; }
+  .menu-bar__inner { display: contents; letter-spacing: 0.02em; }
+  .menu-bar__actions { grid-row: 1; grid-column: 2; justify-self: end; margin-right: calc(var(--gutter-bar) - 12px); }
+  .menu-bar__nav {
+    grid-row: 2; grid-column: 1 / -1; justify-content: space-between; padding: 0 var(--gutter-bar);
+    border-top: 1px solid color-mix(in srgb, var(--c-paper) 10%, transparent);
+  }
+  .menu-bar__nav[data-more] { -webkit-mask-image: none; mask-image: none; }
+  .menu-bar__link { --marker-bottom: -12px; }
   .menu-bar__link--home { display: none; }
-  .menu-bar__nav { gap: 10px; }
   .menu-bar__language { margin-right: 0; padding: 0 4px; }
 }

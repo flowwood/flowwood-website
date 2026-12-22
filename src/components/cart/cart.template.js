@@ -104,6 +104,7 @@ function soldOutTile(g, style) {
     g,
     { style, mods: { 'sold-out': true }, keys: g.lines.map((l) => l.key).join(' '), removeLabel: i18n.t('cart.removeSoldOut', { name: g.product.name }) },
     `<div ${b('price', { key: k })}>
+    <span ${b('name', { key: k, cls: 'product-name' })}>${esc(g.product.name)}</span>
     <span ${b('line-total', { key: k, cls: 'figure' })}>${esc(i18n.money(sum(g.lines, (l) => l.price * l.qty)))}</span>
     <span ${b('line-detail', { key: k })}>${esc(i18n.pieces(pieces))}</span>
   </div>`,
@@ -120,6 +121,7 @@ function singleTile(ctx, g, style) {
     g,
     { style, mods: { single: true, zero: l.qty === 0 }, keys: l.key, removeLabel: i18n.t('cart.remove', { name: p.name, details: `${d.finish}, ${d.size}` }) },
     `<div ${b('price', { key: k })}>
+    <span ${b('name', { key: k, cls: 'product-name' })}>${esc(p.name)}</span>
     <span ${b('line-total', { key: k, cls: 'figure' })}>${esc(i18n.money(l.price * l.qty))}</span>
     <span ${b('line-detail', { key: k })}>${l.qty} × ${esc(i18n.money(l.price))} · ${esc(d.size)}</span>
   </div>
@@ -170,7 +172,7 @@ function groupTile(ctx, g, style, open, adding) {
     g,
     { style, mods: { group: true, open }, keys: g.lines.map((l) => l.key).join(' '), removeLabel: i18n.t('cart.removeAll', { name: p.name }) },
     `<button ${b('toggle', { key: k })} type="button" data-toggle="${k}" aria-expanded="${open}" aria-label="${t('showOptions', { name: p.name, sizes: options, pieces, total })}"${open ? ' hidden' : ''}>
-    <span ${b('toggle-totals', { key: k })}><span ${b('toggle-total', { key: k, cls: 'figure' })}>${esc(total)}</span><span ${b('toggle-pieces', { key: k })}>${esc(pieces)}</span></span>
+    <span ${b('toggle-totals', { key: k })}><span ${b('name', { key: k, cls: 'product-name' })}>${esc(p.name)}</span><span ${b('toggle-total', { key: k, cls: 'figure' })}>${esc(total)}</span><span ${b('toggle-pieces', { key: k })}>${esc(pieces)}</span></span>
     <span ${b('toggle-options', { key: k, cls: 'eyebrow' })}>${esc(options)} <span ${b('toggle-icon', { key: k })} aria-hidden="true">⌃</span></span>
   </button>
   ${
