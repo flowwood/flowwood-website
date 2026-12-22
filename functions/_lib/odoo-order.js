@@ -3,8 +3,10 @@ import { esc } from '../../src/js/bem.js';
 import { CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, createOdoo } from '../../src/js/odoo.js';
 
 const INVOICE_DONE = ['paid', 'in_payment'];
+const TAX_INCLUDED = 'tax_included';
 const SALE_FIELDS = ['client_order_ref', 'state', 'amount_total', 'invoice_ids', 'write_date', ...Object.values(ORDER_FIELDS)];
 const cents = (amount) => Math.round(amount * 100);
+export const orderNumber = (id) => id.slice(0, 8).toUpperCase();
 const replace = (ids) => [[6, 0, ids]];
 const onRecords = (model, ids) => ({ context: { active_model: model, active_ids: ids } });
 const byProduct = (pairs) => pairs.reduce((m, [product, qty]) => m.set(product, (m.get(product) ?? 0) + qty), new Map());
@@ -99,23 +101,25 @@ async function partners(odoo, order) {
   return { partner_id: partner, partner_invoice_id: invoice, partner_shipping_id: shipping };
 }
 
-async function variant(odoo, product, codes) {
+async function variant(odoo, product, codes, lang) {
   const domain = [['product_tmpl_id.default_code', '=', product], ...codes.map((code) => [`product_template_attribute_value_ids.product_attribute_value_id.${FIELDS.code}`, '=', code])];
-  const found = await oneOf(odoo, 'product.product', domain);
+  const [found] = await odoo.searchRead('product.product', domain, ['display_name'], { limit: 1, order: 'id', lang });
   if (!found) throw new Error(`Odoo: no variant for ${product} ${codes.join(' ')}`);
-  return found.id;
+  return found;
 }
 
-async function orderLine(odoo, line) {
+async function orderLine(odoo, line, lang) {
   const [product, finish, size] = line.key.split(':');
   const codes = [finish, !line.custom && size].filter(Boolean);
-  return [0, 0, { product_id: await variant(odoo, product, codes), name: `${line.finish} · ${line.size}`, product_uom_qty: line.qty, price_unit: line.price }];
+  const found = await variant(odoo, product, codes, lang);
+  const name = line.custom ? `${line.finish} · ${line.size}` : found.display_name;
+  return [0, 0, { product_id: found.id, name, product_uom_qty: line.qty, price_unit: line.price }];
 }
 
 async function deliveryLine(odoo, order) {
   const deliveryCents = order.total_cents - order.lines.reduce((total, l) => total + cents(l.price) * l.qty, 0);
   if (deliveryCents <= 0) return [];
-  return [[0, 0, { product_id: await variant(odoo, CODES.delivery, []), product_uom_qty: 1, price_unit: deliveryCents / 100 }]];
+  return [[0, 0, { product_id: (await variant(odoo, CODES.delivery, [])).id, product_uom_qty: 1, price_unit: deliveryCents / 100 }]];
 }
 
 function assertTotal(order, record, what) {
@@ -143,8 +147,9 @@ export async function cancelOrder(odoo, order, status) {
 
 export async function placeOrder(odoo, order) {
   const snapshot = { locale: order.locale, customer: order.customer, lines: order.lines, total_cents: order.total_cents };
-  const lines = [...(await Promise.all(order.lines.map((line) => orderLine(odoo, line)))), ...(await deliveryLine(odoo, order))];
-  const values = { ...(await partners(odoo, order)), client_order_ref: order.id, order_line: lines, [ORDER_FIELDS.order]: JSON.stringify(snapshot), [ORDER_FIELDS.status]: 'pending' };
+  const lang = ODOO_LANG[order.locale];
+  const lines = [...(await Promise.all(order.lines.map((line) => orderLine(odoo, line, lang)))), ...(await deliveryLine(odoo, order))];
+  const values = { ...(await partners(odoo, order)), client_order_ref: order.id, document_tax_mode: TAX_INCLUDED, order_line: lines, [ORDER_FIELDS.order]: JSON.stringify(snapshot), [ORDER_FIELDS.status]: 'pending' };
   const sale = await odoo.create('sale.order', values);
   const placed = await findOrder(odoo, 'id', order.id);
   try {
@@ -187,7 +192,10 @@ export async function invoiceOnce(odoo, order) {
   if (order.status !== 'paid' || order.done) return;
   if (order.state !== 'sale') throw new Error(`Odoo: paid order ${order.id} is ${order.state} in Odoo`);
   const invoice = await invoiced(odoo, order);
-  if (invoice.state === 'draft') await odoo.call('account.move', 'action_post', { ids: [invoice.id] });
+  if (invoice.state === 'draft') {
+    await odoo.write('account.move', [invoice.id], { ref: orderNumber(order.id), document_tax_mode: TAX_INCLUDED });
+    await odoo.call('account.move', 'action_post', { ids: [invoice.id] });
+  }
   assertTotal(order, invoice, 'invoice');
   await register(odoo, order, invoice);
   await send(odoo, invoice);

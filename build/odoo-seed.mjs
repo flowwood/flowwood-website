@@ -7,6 +7,7 @@ import { ATTRIBUTES, CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, PATIENT, createOdoo
 import { createI18n } from '../src/js/i18n.js';
 import { esc } from '../src/js/bem.js';
 import { legalText } from '../src/components/legal/legal.template.js';
+import { MAIL_LAYOUT, REPORT_LAYOUT, documentsOf } from './odoo-documents.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { values: options } = parseArgs({ options: { env: { type: 'string', default: '.dev.vars' }, import: { type: 'string' }, stock: { type: 'string' }, terms: { type: 'boolean' } } });
@@ -85,6 +86,7 @@ const VIEW_ARCH = `<data>
 </data>`;
 
 const VALUE_VIEW_NAME = 'product.attribute.form.flowwood';
+const INVOICE_VIEW_NAME = 'account.report_invoice_document.flowwood';
 const VALUE_VIEW_ARCH = `<data>
   <xpath expr="//field[@name='value_ids']/list/field[@name='name']" position="after">
     <field name="${FIELDS.code}" optional="show"/>
@@ -325,6 +327,43 @@ async function ensureInvoiceTerms(site, catalog) {
   }
 }
 
+const DAY_FIRST = '%d/%m/%Y';
+
+async function ensureQwebView(xmlid, name, arch) {
+  const [module, key] = xmlid.split('.');
+  const found = await oneOf('ir.model.data', [['module', '=', module], ['name', '=', key]], ['res_id']);
+  if (found) {
+    await odoo.write('ir.ui.view', [found.res_id], { arch_db: arch });
+    return found.res_id;
+  }
+  const view = await odoo.create('ir.ui.view', { name, type: 'qweb', key: xmlid, arch_db: arch });
+  await odoo.create('ir.model.data', { module, name: key, model: 'ir.ui.view', res_id: view, noupdate: true });
+  return view;
+}
+
+async function ensureReportLayout(site, arch) {
+  const view = await ensureQwebView(REPORT_LAYOUT, `${site.name}: documents`, arch);
+  if (!(await oneOf('report.layout', [['view_id', '=', view]]))) await odoo.create('report.layout', { name: site.name, view_id: view, sequence: 0 });
+  const company = (await oneOf('res.company', [])).id;
+  await odoo.write('res.company', [company], { external_report_layout_id: view, display_qr_code: false });
+}
+
+async function ensureInvoiceEmail(documents) {
+  const template = await xmlId('account', 'email_template_edi_invoice');
+  await odoo.write('mail.template', [template], { email_from: documents.from, reply_to: documents.replyTo, lang: '{{ object.partner_id.lang }}', email_layout_xmlid: MAIL_LAYOUT });
+  for (const lang of Object.values(ODOO_LANG)) await odoo.write('mail.template', [template], { subject: documents.subject, body_html: documents.body }, lang);
+}
+
+async function ensureDocuments(site, catalog) {
+  const documents = await documentsOf(ROOT, site, catalog);
+  const languages = await odoo.searchRead('res.lang', [['code', 'in', Object.values(ODOO_LANG)]], ['id']);
+  await odoo.write('res.lang', languages.map((l) => l.id), { date_format: DAY_FIRST });
+  await ensureQwebView(MAIL_LAYOUT, `${site.name}: e-mail`, documents.mailLayout);
+  await ensureReportLayout(site, documents.reportLayout);
+  await ensureView(INVOICE_VIEW_NAME, 'account.move', await xmlId('account', 'report_invoice_document'), documents.invoiceStatus);
+  await ensureInvoiceEmail(documents);
+}
+
 async function importProducts(saleTax) {
   const catalog = await readJson('catalog.json', IMPORT_DIR);
   const products = await Promise.all(catalog.products.map((id) => readJson(`products/${id}.json`, IMPORT_DIR)));
@@ -349,13 +388,15 @@ async function importProducts(saleTax) {
 
 async function seed() {
   const catalog = await readJson('content/catalog.json');
+  const site = await readJson('content/site.json');
   await ensureFields();
   const saleTax = await ensureSaleTax();
   if (IMPORT_DIR) await importProducts(saleTax);
   await ensureDelivery(catalog.delivery, saleTax);
   await ensureJournal();
   await ensureWebhooks();
-  if (options.terms) await ensureInvoiceTerms(await readJson('content/site.json'), catalog);
+  await ensureDocuments(site, catalog);
+  if (options.terms) await ensureInvoiceTerms(site, catalog);
 }
 
 await seed();

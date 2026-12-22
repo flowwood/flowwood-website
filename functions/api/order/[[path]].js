@@ -4,7 +4,7 @@ import { createCatalog, describe, sum } from '../../../src/js/catalog.js';
 import { createI18n } from '../../../src/js/i18n.js';
 import { ORDER_FIELDS } from '../../../src/js/odoo.js';
 import { sameOrigin, sameSecret } from '../../_lib/guard.js';
-import { cancelOrder, connect, emailShop, findOrder, htmlOf, invoiceOnce, ordersWhere, placeOrder, updateOrder } from '../../_lib/odoo-order.js';
+import { cancelOrder, connect, emailShop, findOrder, htmlOf, invoiceOnce, orderNumber, ordersWhere, placeOrder, updateOrder } from '../../_lib/odoo-order.js';
 
 const MOLLIE = 'https://api.mollie.com/v2/payments';
 const MAX_LINES = 30;
@@ -23,7 +23,6 @@ const postcodeOf = new Map(delivery.countries.map((c) => [c.code, new RegExp(`^(
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const originOf = (request) => new URL(request.url).origin;
-const orderNumber = (id) => id.slice(0, 8).toUpperCase();
 const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 const severalLines = (value) => String(value ?? '').replace(/\r\n?/g, '\n').trim();
 
