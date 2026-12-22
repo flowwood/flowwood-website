@@ -364,6 +364,43 @@
         },
         "partners": {
           "type": "integer"
+        },
+        "process": {
+          "type": "object",
+          "description": "How a bespoke piece comes about: a title and the steps, each with a photo. Shown on the home and About pages.",
+          "required": [
+            "title",
+            "steps"
+          ],
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/localized"
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "image",
+                  "title",
+                  "text"
+                ],
+                "properties": {
+                  "image": {
+                    "$ref": "#/$defs/image"
+                  },
+                  "title": {
+                    "$ref": "#/$defs/localized"
+                  },
+                  "text": {
+                    "$ref": "#/$defs/localized"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
         }
       }
     },

@@ -49,8 +49,8 @@
 }
 .hero__panel[aria-hidden='true'] { opacity: 0; transform: translateY(18px); transition-delay: 0s; }
 .hero__title {
-  margin-left: -0.04em; font-size: clamp(44px, min(8.2vw, 14vh), 160px); line-height: 0.84; letter-spacing: -0.03em;
-  text-transform: uppercase; color: var(--c-ink);
+  margin-left: -0.04em; font-size: clamp(44px, min(8.2vw, 14vh), 160px); line-height: 0.84; letter-spacing: var(--tracking-display);
+  color: var(--c-ink);
 }
 .hero__panel--dark .hero__title { color: var(--c-paper); }
 

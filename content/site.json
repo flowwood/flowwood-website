@@ -231,7 +231,71 @@
     "signature": {
       "src": "/media/signature.svg"
     },
-    "partners": 6
+    "partners": 6,
+    "process": {
+      "title": {
+        "en": "From the first sketch to the last hinge.",
+        "nl": "Van de eerste schets tot het laatste scharnier."
+      },
+      "steps": [
+        {
+          "image": {
+            "src": "/media/project-interieur-op-maat-1.webp",
+            "position": "40% 50%"
+          },
+          "title": {
+            "en": "We visit and measure",
+            "nl": "We komen langs en meten op"
+          },
+          "text": {
+            "en": "Your space, the light and the way you live in it.",
+            "nl": "Je ruimte, het licht en hoe je erin leeft."
+          }
+        },
+        {
+          "image": {
+            "src": "/media/project-luxe-keuken-4.webp",
+            "position": "45% 50%"
+          },
+          "title": {
+            "en": "We design it together",
+            "nl": "We ontwerpen het samen"
+          },
+          "text": {
+            "en": "Materials, fronts and every detail on paper first.",
+            "nl": "Materialen, fronten en elk detail eerst op papier."
+          }
+        },
+        {
+          "image": {
+            "src": "/media/project-luxe-keuken-6.webp",
+            "position": "55% 50%"
+          },
+          "title": {
+            "en": "Made in our workshop",
+            "nl": "Gemaakt in ons atelier"
+          },
+          "text": {
+            "en": "Veneered, mitred and finished by hand.",
+            "nl": "Gefineerd, in verstek gezaagd en met de hand afgewerkt."
+          }
+        },
+        {
+          "image": {
+            "src": "/media/project-luxe-keuken-1.webp",
+            "position": "35% 50%"
+          },
+          "title": {
+            "en": "Fitted in your home",
+            "nl": "Geplaatst bij jou thuis"
+          },
+          "text": {
+            "en": "Installed and finished on site.",
+            "nl": "Geplaatst en ter plaatse afgewerkt."
+          }
+        }
+      ]
+    }
   },
   "legal": {
     "terms": {
@@ -1133,10 +1197,6 @@
         "en": "Collections",
         "nl": "Collecties"
       },
-      "customRange": {
-        "en": "Any height from {hMin} to {hMax} cm and width from {wMin} to {wMax} cm, made for your space.",
-        "nl": "Elke hoogte van {hMin} tot {hMax} cm en breedte van {wMin} tot {wMax} cm, gemaakt voor jouw ruimte."
-      },
       "view": {
         "en": "View",
         "nl": "Weergave"
@@ -1148,14 +1208,6 @@
       "rows": {
         "en": "List",
         "nl": "Lijst"
-      },
-      "inCart": {
-        "en": "In your cart · {pieces}",
-        "nl": "In je winkelmand · {pieces}"
-      },
-      "viewCart": {
-        "en": "View cart",
-        "nl": "Naar winkelmand"
       }
     },
     "cart": {

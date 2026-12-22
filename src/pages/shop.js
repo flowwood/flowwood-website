@@ -1,8 +1,8 @@
-import { shop } from '../components/shop/shop.template.js';
+import { shop, collectionCover } from '../components/shop/shop.template.js';
 
 export default {
   route: 'shop',
   customSize: true,
-  lcp: ({ catalog }) => catalog.product(catalog.data.collections[0].items[0].product).image,
+  lcp: ({ catalog }) => collectionCover(catalog, catalog.data.collections[0]),
   render: (ctx) => shop(ctx),
 };

@@ -7,7 +7,7 @@
 }
 .contact__intro-text { display: flex; flex-direction: column; gap: 20px; }
 .contact__eyebrow { color: var(--c-accent); }
-.contact__title { font-size: clamp(44px, 4.4vw, 64px); line-height: 0.95; letter-spacing: -0.03em; }
+.contact__title { font-size: clamp(44px, 4.8vw, 72px); line-height: 0.95; letter-spacing: var(--tracking-display); }
 .contact__lead { max-width: 420px; font-size: 16px; line-height: 1.6; font-weight: 400; color: var(--c-nav); text-wrap: pretty; }
 
 .contact__channels { --divider: 1px solid color-mix(in srgb, var(--c-paper) 14%, transparent); margin: 0; padding: 0; list-style: none; border-bottom: var(--divider); }
@@ -25,7 +25,7 @@
   height: clamp(88px, 8vw, 120px); background: var(--c-paper);
   -webkit-mask: var(--signature) center / contain no-repeat; mask: var(--signature) center / contain no-repeat;
 }
-.contact__founder { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c-nav); }
+.contact__founder { font-size: 13px; color: var(--c-nav); }
 
 .contact__form {
   align-self: center; justify-self: center; width: 100%; max-width: 680px;

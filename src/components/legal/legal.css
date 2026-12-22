@@ -5,7 +5,7 @@
 }
 .legal__head { grid-area: head; display: flex; flex-direction: column; gap: 18px; max-width: 900px; }
 .legal__eyebrow { color: var(--c-brand); }
-.legal__title { font-size: clamp(36px, 4.4vw, 72px); line-height: 0.95; letter-spacing: -0.03em; text-transform: uppercase; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+.legal__title { font-size: clamp(36px, 4.4vw, 72px); line-height: 0.95; letter-spacing: var(--tracking-display); text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
 .legal__updated { font-size: 13px; color: var(--c-muted); }
 
 .legal__contents {

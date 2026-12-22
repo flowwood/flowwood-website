@@ -9,7 +9,7 @@
 }
 .projects__heading { display: flex; flex-direction: column; gap: 18px; }
 .projects__eyebrow { color: var(--c-subtle); }
-.projects__title { font-size: clamp(48px, 6vw, 92px); line-height: 0.95; letter-spacing: -0.03em; text-wrap: balance; }
+.projects__title { font-size: clamp(48px, 6.4vw, 104px); line-height: 0.95; letter-spacing: var(--tracking-display); text-wrap: balance; }
 .projects__intro { max-width: 520px; font-size: 16px; line-height: 1.65; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 
 .projects__grid {
@@ -23,7 +23,7 @@
 .projects__media--wide { aspect-ratio: 4 / 3; }
 .projects__media--narrow { aspect-ratio: 4 / 5; }
 .projects__image { transition: transform 0.9s var(--ease-out); }
-.projects__link:hover .projects__image { transform: scale(1.03); }
+.projects__link:hover .projects__image { transform: scale(1.04); }
 .projects__caption { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-top: 6px; }
 .projects__name { display: flex; align-items: baseline; gap: 14px; font-size: clamp(22px, 2vw, 30px); line-height: 1.1; }
 .projects__number { font-family: var(--f-mono); font-size: 12px; letter-spacing: 0; color: var(--c-brand); }
@@ -35,7 +35,7 @@
 .projects__header--detail { margin-bottom: 0; row-gap: clamp(28px, 3vw, 48px); }
 .projects__breadcrumb { grid-column: 1 / -1; }
 .projects__crumb-separator { color: var(--c-disabled); }
-.projects__title--detail { font-size: clamp(44px, 6.4vw, 104px); line-height: 0.92; letter-spacing: -0.01em; }
+.projects__title--detail { font-size: clamp(44px, 6.4vw, 104px); line-height: 0.92; letter-spacing: var(--tracking-display); }
 .projects__hero { aspect-ratio: 16 / 9; max-height: calc(100svh - var(--menu-h) - 48px); width: 100%; }
 
 .projects__story {
@@ -44,7 +44,7 @@
 }
 .projects__step { display: flex; flex-direction: column; gap: 14px; padding: clamp(22px, 2.4vw, 36px); background: var(--c-panel); }
 .projects__step-title { color: var(--c-brand); }
-.projects__step-text { font-family: var(--f-display); font-weight: 300; font-size: clamp(19px, 1.6vw, 24px); line-height: 1.35; letter-spacing: -0.01em; text-wrap: pretty; }
+.projects__step-text { font-family: var(--f-display); font-weight: 400; font-size: clamp(19px, 1.6vw, 24px); line-height: 1.35; letter-spacing: -0.01em; text-wrap: pretty; }
 
 .projects__gallery { display: flex; flex-direction: column; gap: 22px; }
 .projects__gallery-title { color: var(--c-subtle); }

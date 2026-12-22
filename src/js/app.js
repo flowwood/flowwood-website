@@ -18,12 +18,37 @@ function rememberLocale() {
   } catch {}
 }
 
+const REVEAL_STAGGER_MS = 80;
+const prefersMotion = matchMedia('(prefers-reduced-motion: no-preference)');
+const revealer = 'IntersectionObserver' in window && new IntersectionObserver(showRevealed, { rootMargin: '0px 0px -8% 0px' });
+
+function showRevealed(entries) {
+  entries
+    .filter((e) => e.isIntersecting)
+    .forEach((e, i) => {
+      e.target.style.setProperty('--reveal-delay', `${i * REVEAL_STAGGER_MS}ms`);
+      e.target.dataset.reveal = 'shown';
+      revealer.unobserve(e.target);
+    });
+}
+
+function holdBelowFold() {
+  if (!revealer || !prefersMotion.matches) return;
+  for (const el of document.querySelectorAll('[data-reveal=""]')) {
+    if (el.getBoundingClientRect().top < innerHeight) continue;
+    el.dataset.reveal = 'held';
+    revealer.observe(el);
+  }
+}
+
 upgrade();
 rememberLocale();
+holdBelowFold();
 start();
 addEventListener('route:change', () => {
   upgrade();
   rememberLocale();
+  holdBelowFold();
 });
 
 const whenIdle = window.requestIdleCallback || setTimeout;

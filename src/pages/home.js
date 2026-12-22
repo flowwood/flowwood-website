@@ -1,6 +1,7 @@
 import { hero, heroPhoto } from '../components/hero/hero.template.js';
 import { collection } from '../components/collection/collection.template.js';
 import { brand, samples } from '../components/brand/brand.template.js';
+import { process } from '../components/process/process.template.js';
 
 export default {
   route: 'home',
@@ -22,6 +23,7 @@ export default {
         link: { href: i18n.url('shop'), label: i18n.t('collection.all') },
         items: products.map((product) => ({ product, configId: product.id })),
       }),
+      process(ctx),
       brand(ctx, { headingLevel: featured ? 2 : 1 }),
       samples(ctx),
     ].join('\n');

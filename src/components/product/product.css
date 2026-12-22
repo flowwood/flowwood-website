@@ -13,7 +13,7 @@
 .product__breadcrumb { line-height: var(--product-crumb-h); }
 
 .product__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px 32px; min-height: var(--product-head-h); }
-.product__name { font-size: var(--product-head-h); line-height: 1; letter-spacing: -0.01em; }
+.product__name { font-size: var(--product-head-h); line-height: 1; letter-spacing: -0.035em; }
 .product__lead { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
 .product__summary { line-height: 16px; color: var(--c-muted); }
 .product__from { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 300; color: var(--c-muted); }

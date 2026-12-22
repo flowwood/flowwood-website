@@ -12,7 +12,7 @@ const meta = (b, i18n, p, key) =>
 function card(b, { i18n }, p, index) {
   const key = p.id;
   const shape = coverShape(index);
-  return `<li ${b('item', { key, mods: { [shape]: true } })}>
+  return `<li ${b('item', { key, mods: { [shape]: true } })} data-reveal>
     <a ${b('link', { key })} href="${i18n.url('projects', i18n.locale, p.id)}">
       <div ${b('media', { key, cls: 'media', mods: { [shape]: true } })}>${img(p.images[0], { attrs: b('image', { key }), alt: photoAlt(i18n, p, 1), priority: index === 0 ? true : index > 1 && 'low' })}</div>
       <div ${b('caption', { key })}>

@@ -13,8 +13,8 @@
 .brand__copy { display: flex; flex-direction: column; gap: 22px; max-width: 580px; }
 .brand__eyebrow { color: var(--c-brand); }
 .brand__title {
-  font-size: clamp(40px, 4.4vw, 72px); line-height: 0.9; letter-spacing: -0.03em;
-  text-transform: uppercase; text-wrap: balance;
+  font-size: clamp(44px, 5.2vw, 88px); line-height: 0.92; letter-spacing: var(--tracking-display);
+  text-wrap: balance;
 }
 .brand__text { font-size: 16px; line-height: 1.7; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 .brand__cta { align-self: flex-start; margin-top: 6px; padding-bottom: 6px; }
@@ -27,7 +27,7 @@
   background: var(--c-sidebar); color: var(--c-paper);
 }
 .brand__lead,
-.brand__statement { font-family: var(--f-display); font-weight: 300; text-wrap: pretty; }
+.brand__statement { font-family: var(--f-display); font-weight: 400; text-wrap: pretty; }
 .brand__lead {
   display: flex; align-items: center; padding: var(--band-pad) clamp(28px, 4vw, 64px) var(--band-pad) 0;
   box-shadow: inset -6px 0 0 var(--c-accent);
@@ -47,16 +47,15 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: clamp(32px, 4vw, 72px); margin-top: clamp(48px, 5vw, 80px);
 }
-.brand__statement { flex: 1 1 420px; max-width: 1100px; font-size: clamp(24px, 2.6vw, 42px); line-height: 1.22; letter-spacing: -0.02em; }
-.brand__highlight { color: var(--c-brand); }
+.brand__statement { flex: 1 1 420px; max-width: 1100px; font-size: clamp(24px, 2.6vw, 42px); line-height: 1.25; letter-spacing: -0.025em; }
+.brand__highlight { text-decoration: underline 2px var(--c-brand); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; }
 .brand__signature { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-left: auto; }
 .brand__signature-mark {
   height: clamp(110px, 9vw, 150px); background: var(--c-ink);
   -webkit-mask: var(--signature) center / contain no-repeat; mask: var(--signature) center / contain no-repeat;
 }
 .brand__founder {
-  white-space: nowrap; color: var(--c-subtle);
-  font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+  white-space: nowrap; color: var(--c-subtle); font-size: 13px;
 }
 
 .brand__samples {
@@ -67,7 +66,7 @@
 .brand__sample { display: flex; flex-direction: column; gap: 20px; align-items: flex-start; padding-block: clamp(40px, 5vw, 72px); }
 .brand__sample:first-child { padding-right: clamp(0px, 4vw, 64px); }
 .brand__sample + .brand__sample { padding-left: clamp(0px, 4vw, 64px); border-left: 1px solid var(--c-rule); }
-.brand__sample-title { font-size: clamp(30px, 3vw, 44px); line-height: 1.05; letter-spacing: -0.02em; }
+.brand__sample-title { font-size: clamp(30px, 3vw, 44px); line-height: 1.05; letter-spacing: -0.03em; }
 .brand__sample-text { max-width: 440px; font-size: 16px; line-height: 1.6; font-weight: 400; color: var(--c-ink-soft); text-wrap: pretty; }
 .brand__sample-cta { margin-top: auto; justify-content: flex-start; }
 
