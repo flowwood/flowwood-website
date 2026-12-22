@@ -30,7 +30,7 @@ function structuredData(ctx, p, description) {
 export default {
   route: 'shop',
   customSize: true,
-  products: ({ catalog }) => catalog.data.products,
+  items: ({ catalog }) => catalog.data.products,
   lcp: (ctx) => images(productOf(ctx))[0],
   meta(ctx) {
     const { site, i18n } = ctx;

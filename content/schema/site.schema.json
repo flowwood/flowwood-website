@@ -17,7 +17,8 @@
     "meta",
     "legal",
     "home",
-    "ui"
+    "ui",
+    "projects"
   ],
   "$defs": {
     "localized": {
@@ -385,6 +386,65 @@
     },
     "ui": {
       "$ref": "#/$defs/strings"
+    },
+    "projects": {
+      "type": "array",
+      "description": "the projects page, in this order; images[0] is the cover",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "category",
+          "summary",
+          "story",
+          "images"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "the URL slug: /{locale}/{projects}/{id}/"
+          },
+          "title": {
+            "$ref": "#/$defs/localized"
+          },
+          "category": {
+            "$ref": "#/$defs/localized"
+          },
+          "summary": {
+            "$ref": "#/$defs/localized"
+          },
+          "story": {
+            "type": "object",
+            "required": [
+              "request",
+              "design",
+              "result"
+            ],
+            "properties": {
+              "request": {
+                "$ref": "#/$defs/localized"
+              },
+              "design": {
+                "$ref": "#/$defs/localized"
+              },
+              "result": {
+                "$ref": "#/$defs/localized"
+              }
+            },
+            "additionalProperties": false
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/image"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
     }
   }
 }

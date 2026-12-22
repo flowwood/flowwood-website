@@ -20,12 +20,13 @@ import order from '../src/pages/order.js';
 import notFound from '../src/pages/not-found.js';
 import product from '../src/pages/product.js';
 import { terms, privacy } from '../src/pages/legal.js';
+import { projects, project } from '../src/pages/projects.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
 const DIST = process.env.DIST || join(ROOT, 'dist');
 const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
-const PAGES = [home, shop, about, cart, contact, checkout, order, terms, privacy, product];
+const PAGES = [home, shop, projects, about, cart, contact, checkout, order, terms, privacy, product, project];
 const PRERENDER_ONLY_PRODUCT_FIELDS = ['materials', 'care', 'availability', 'related', 'heroImage'];
 const MEDIA = join(ROOT, 'content/media');
 const PRODUCT_MEDIA_URL = '/media/products/';
@@ -95,6 +96,7 @@ async function validateSchemas() {
 function validateContent() {
   validateLocales(site.ui, 'site.ui');
   validateLocales(site.meta, 'site.meta');
+  validateLocales(site.projects, 'site.projects');
   validateLocales(catalogData.products, 'catalog.products');
   validateLocales(catalogData.collections, 'catalog.collections');
   for (const page of PAGES) for (const l of LOCALES) if (site.routes[page.route]?.[l] == null) throw new Error(`content: route ${page.route} has no ${l} slug`);
@@ -264,7 +266,7 @@ async function renderAllPages() {
   for (const locale of LOCALES) {
     const i18n = createI18n(content, locale);
     for (const page of PAGES) {
-      const items = page.products ? page.products({ catalog }).map((p) => p.id) : [''];
+      const items = page.items ? page.items({ catalog, site: content }).map((p) => p.id) : [''];
       for (const item of items) {
         const url = i18n.url(page.route, locale, item);
         pageUrls.push(url);

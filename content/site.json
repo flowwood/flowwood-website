@@ -54,11 +54,16 @@
     "order": {
       "en": "order",
       "nl": "bestelling"
+    },
+    "projects": {
+      "en": "projects",
+      "nl": "projecten"
     }
   },
   "navigation": [
     "home",
     "shop",
+    "projects",
     "about",
     "contact"
   ],
@@ -202,6 +207,16 @@
       "description": {
         "en": "The status of your Flowwood order.",
         "nl": "De status van je Flowwood-bestelling."
+      }
+    },
+    "projects": {
+      "title": {
+        "en": "Projects · Flowwood",
+        "nl": "Projecten · Flowwood"
+      },
+      "description": {
+        "en": "Kitchens, cabinetry and interiors made to measure by hand in our workshop: a selection of our projects.",
+        "nl": "Keukens, kasten en interieurs op maat, met de hand gemaakt in ons atelier: een greep uit onze projecten."
       }
     }
   },
@@ -799,6 +814,10 @@
       "navigation": {
         "en": "Main",
         "nl": "Hoofdmenu"
+      },
+      "projects": {
+        "en": "Projects",
+        "nl": "Projecten"
       }
     },
     "cartControl": {
@@ -1734,6 +1753,432 @@
         "en": "Notes",
         "nl": "Opmerkingen"
       }
+    },
+    "invoiceEmail": {
+      "subject": {
+        "en": "Your Flowwood invoice",
+        "nl": "Je factuur van Flowwood"
+      },
+      "preheaderPaid": {
+        "en": "Paid: {amount}. Your invoice is attached as a PDF.",
+        "nl": "Betaald: {amount}. Je factuur zit als pdf in de bijlage."
+      },
+      "preheaderDue": {
+        "en": "Amount due: {amount}. Your invoice is attached as a PDF.",
+        "nl": "Te betalen: {amount}. Je factuur zit als pdf in de bijlage."
+      },
+      "greeting": {
+        "en": "Hi {name},",
+        "nl": "Hallo {name},"
+      },
+      "titlePaid": {
+        "en": "Thank you for your order.",
+        "nl": "Bedankt voor je bestelling."
+      },
+      "introPaid": {
+        "en": "We have received your payment. Your invoice is attached to this email as a PDF.",
+        "nl": "We hebben je betaling goed ontvangen. Je factuur zit als pdf in de bijlage van deze mail."
+      },
+      "titleDue": {
+        "en": "Your invoice from Flowwood.",
+        "nl": "Je factuur van Flowwood."
+      },
+      "introDue": {
+        "en": "Your invoice is attached to this email as a PDF.",
+        "nl": "Je factuur zit als pdf in de bijlage van deze mail."
+      },
+      "invoice": {
+        "en": "Invoice",
+        "nl": "Factuur"
+      },
+      "date": {
+        "en": "Date",
+        "nl": "Datum"
+      },
+      "order": {
+        "en": "Order",
+        "nl": "Bestelling"
+      },
+      "status": {
+        "en": "Status",
+        "nl": "Status"
+      },
+      "paid": {
+        "en": "Paid",
+        "nl": "Betaald"
+      },
+      "due": {
+        "en": "Due by {date}",
+        "nl": "Te betalen vóór {date}"
+      },
+      "draft": {
+        "en": "Draft",
+        "nl": "Concept"
+      },
+      "items": {
+        "en": "Your order",
+        "nl": "Je bestelling"
+      },
+      "quantity": {
+        "en": "Quantity: {n}",
+        "nl": "Aantal: {n}"
+      },
+      "total": {
+        "en": "Total incl. VAT",
+        "nl": "Totaal incl. btw"
+      },
+      "vat": {
+        "en": "Of which VAT",
+        "nl": "Waarvan btw"
+      },
+      "nextTitle": {
+        "en": "What happens next?",
+        "nl": "Wat nu?"
+      },
+      "nextBody": {
+        "en": "We make every piece to order. Expect delivery within {from} to {to} weeks; we will contact you to arrange a delivery time.",
+        "nl": "Elk stuk maken we op bestelling. Reken op levering binnen {from} tot {to} weken; we nemen contact met je op om een leveringsmoment af te spreken."
+      },
+      "download": {
+        "en": "Download your invoice (PDF)",
+        "nl": "Download je factuur (pdf)"
+      },
+      "help": {
+        "en": "Questions? Just reply to this email, or call us on {phone}.",
+        "nl": "Vragen? Antwoord gewoon op deze mail, of bel ons op {phone}."
+      },
+      "why": {
+        "en": "You are receiving this email because you placed an order with Flowwood.",
+        "nl": "Je ontvangt deze mail omdat je een bestelling plaatste bij Flowwood."
+      },
+      "vatNumber": {
+        "en": "VAT",
+        "nl": "Btw"
+      },
+      "page": {
+        "en": "Page",
+        "nl": "Pagina"
+      }
+    },
+    "projects": {
+      "title": {
+        "en": "Made to measure, at home.",
+        "nl": "Maatwerk, thuis."
+      },
+      "intro": {
+        "en": "From private clients with a dream kitchen to architects and developers looking for perfect bespoke work: a selection of what we have made in recent years.",
+        "nl": "Van particuliere opdrachtgevers met een droomkeuken tot architecten en projectontwikkelaars die perfect maatwerk zoeken: een greep uit wat we de voorbije jaren mochten maken."
+      },
+      "photos": {
+        "en": "{n} photos",
+        "nl": "{n} foto's"
+      },
+      "photoAlt": {
+        "en": "{title}, photo {n} of {total}",
+        "nl": "{title}, foto {n} van {total}"
+      },
+      "request": {
+        "en": "The brief",
+        "nl": "De vraag"
+      },
+      "design": {
+        "en": "The design",
+        "nl": "Het ontwerp"
+      },
+      "result": {
+        "en": "The result",
+        "nl": "Het resultaat"
+      },
+      "gallery": {
+        "en": "All photos",
+        "nl": "Alle foto's"
+      },
+      "all": {
+        "en": "All projects",
+        "nl": "Alle projecten"
+      },
+      "next": {
+        "en": "Next project",
+        "nl": "Volgend project"
+      },
+      "ctaTitle": {
+        "en": "Have a project in mind?",
+        "nl": "Een project in gedachten?"
+      },
+      "ctaBody": {
+        "en": "Tell us about your space and what you have in mind. We design it with you and make everything by hand in our own workshop.",
+        "nl": "Vertel ons over je ruimte en je wensen. We ontwerpen mee en maken alles met de hand in ons eigen atelier."
+      },
+      "ctaButton": {
+        "en": "Get in touch",
+        "nl": "Neem contact op"
+      }
     }
-  }
+  },
+  "projects": [
+    {
+      "id": "luxe-keuken",
+      "title": {
+        "en": "Luxury kitchen",
+        "nl": "Luxe keuken"
+      },
+      "category": {
+        "en": "Kitchen",
+        "nl": "Keuken"
+      },
+      "summary": {
+        "en": "Dark brown and handle-less, with a generous cooking island and a natural stone worktop.",
+        "nl": "Donkerbruin, greeploos, met een royaal kookeiland en een werkblad van natuursteen."
+      },
+      "story": {
+        "request": {
+          "en": "The latest trend: a dark brown kitchen with a generous cooking island and every luxury you could wish for.",
+          "nl": "De nieuwste trend: een donkerbruine keuken met een royaal kookeiland en alle luxe die je je kunt wensen."
+        },
+        "design": {
+          "en": "Handle-less fronts in a warm wood tone, a natural stone worktop, premium built-in appliances, a Quooker, a wine cabinet and subtle LED line lighting.",
+          "nl": "Greeploze fronten in warme houttint, een werkblad van natuursteen, premium inbouwapparatuur, een Quooker, een wijnklimaatkast en subtiele LED-lijnverlichting."
+        },
+        "result": {
+          "en": "An elegant, hotel-chic kitchen where design and everyday comfort meet seamlessly.",
+          "nl": "Een elegante, hotel-chique keuken waar design en dagelijks comfort naadloos samenkomen."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-luxe-keuken-1.webp"
+        },
+        {
+          "src": "/media/project-luxe-keuken-2.webp"
+        },
+        {
+          "src": "/media/project-luxe-keuken-3.webp"
+        },
+        {
+          "src": "/media/project-luxe-keuken-4.webp"
+        },
+        {
+          "src": "/media/project-luxe-keuken-5.webp"
+        },
+        {
+          "src": "/media/project-luxe-keuken-6.webp"
+        }
+      ]
+    },
+    {
+      "id": "luxe-inloopkast",
+      "title": {
+        "en": "Luxury walk-in wardrobe",
+        "nl": "Luxe inloopkast"
+      },
+      "category": {
+        "en": "Walk-in wardrobe",
+        "nl": "Inloopkast"
+      },
+      "summary": {
+        "en": "A walk-in wardrobe with subtle LED lighting and a dressing table with mirror and hidden power points.",
+        "nl": "Een inloopkast met subtiele LED-verlichting en een make-uptafel met spiegel en verborgen stroompunten."
+      },
+      "story": {
+        "request": {
+          "en": "Two owners, each with their own wishes: from layout and materials to accessories.",
+          "nl": "Twee eigenaren, elk met hun eigen wensen: van indeling en materiaal tot accessoires."
+        },
+        "design": {
+          "en": "Subtle LED lighting on every shelf and drawer, and in between a dressing table with a mirror and hidden power points.",
+          "nl": "Subtiele LED-verlichting die elke plank en lade uitlicht, en in de tussenruimte een make-uptafel met spiegel en verborgen stroompunten."
+        },
+        "result": {
+          "en": "A bespoke piece where both styles come together: practical, calm and exceptionally refined.",
+          "nl": "Maatwerk waarin beide stijlen samenkomen: praktisch, rustig en bijzonder verfijnd."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-luxe-inloopkast-1.webp"
+        },
+        {
+          "src": "/media/project-luxe-inloopkast-2.webp"
+        },
+        {
+          "src": "/media/project-luxe-inloopkast-3.webp"
+        }
+      ]
+    },
+    {
+      "id": "witte-keuken",
+      "title": {
+        "en": "White kitchen",
+        "nl": "Witte keuken"
+      },
+      "category": {
+        "en": "Kitchen",
+        "nl": "Keuken"
+      },
+      "summary": {
+        "en": "A country kitchen with plenty of storage: sturdy fronts, a large cooking island and clever cabinet solutions.",
+        "nl": "Een landelijke keuken met veel opbergruimte: robuuste fronten, een groot kookeiland en slimme kastenoplossingen."
+      },
+      "story": {
+        "request": {
+          "en": "A country kitchen with, above all, plenty of storage: warm and welcoming, yet laid out so that everything has its place.",
+          "nl": "Een landelijke keuken met vooral veel opbergruimte: warm en gezellig, maar praktisch ingedeeld zodat alles een vaste plek heeft."
+        },
+        "design": {
+          "en": "Sturdy country-style fronts, a large cooking island and clever cabinet solutions.",
+          "nl": "Robuuste fronten in landelijke stijl, een groot kookeiland en slimme kastenoplossingen."
+        },
+        "result": {
+          "en": "A kitchen that invites you to cook, and brings calm and order to everyday life.",
+          "nl": "Een keuken die uitnodigt om in te koken, en rust en overzicht geeft in het dagelijks gebruik."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-witte-keuken-1.webp"
+        },
+        {
+          "src": "/media/project-witte-keuken-2.webp"
+        },
+        {
+          "src": "/media/project-witte-keuken-3.webp"
+        }
+      ]
+    },
+    {
+      "id": "tv-wand",
+      "title": {
+        "en": "TV wall",
+        "nl": "TV-wand"
+      },
+      "category": {
+        "en": "TV unit",
+        "nl": "TV-meubel"
+      },
+      "summary": {
+        "en": "A sleek bespoke wall with closed cabinets and hidden cabling.",
+        "nl": "Een strakke maatwerkwand met gesloten kasten en weggewerkte bekabeling."
+      },
+      "story": {
+        "request": {
+          "en": "A TV wall with generous storage and a built-in fireplace.",
+          "nl": "Een TV-wand met ruime opbergmogelijkheden én een ingebouwde open haard."
+        },
+        "design": {
+          "en": "A sleek bespoke wall with closed cabinets and hidden cabling, with the fireplace as its warm centrepiece.",
+          "nl": "Een strakke maatwerkwand met gesloten kasten en weggewerkte bekabeling, met de haard als warm middelpunt."
+        },
+        "result": {
+          "en": "An atmospheric eye-catcher that combines technology and comfort with ease.",
+          "nl": "Een sfeervolle blikvanger die techniek en comfort moeiteloos combineert."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-tv-wand-2.webp"
+        },
+        {
+          "src": "/media/project-tv-wand-1.webp"
+        },
+        {
+          "src": "/media/project-tv-wand-3.webp"
+        },
+        {
+          "src": "/media/project-tv-wand-4.webp"
+        }
+      ]
+    },
+    {
+      "id": "thuisbioscoop",
+      "title": {
+        "en": "Home cinema",
+        "nl": "Thuisbioscoop"
+      },
+      "category": {
+        "en": "Home cinema",
+        "nl": "Thuisbioscoop"
+      },
+      "summary": {
+        "en": "A garage turned into a cinema room and a laundry room, each closing off separately.",
+        "nl": "Een garage omgebouwd tot bioscoopruimte én wasruimte, elk afzonderlijk afsluitbaar."
+      },
+      "story": {
+        "request": {
+          "en": "Turn the garage into a cinema room and a practical laundry room, each of which closes off separately.",
+          "nl": "De garage ombouwen tot een bioscoopruimte én een praktische wasruimte, die elk afzonderlijk afsluitbaar zijn."
+        },
+        "design": {
+          "en": "Plenty of built-in storage, with the washing machines neatly tucked away.",
+          "nl": "Veel geïntegreerde opbergruimte, met de wasmachines netjes weggewerkt."
+        },
+        "result": {
+          "en": "Close the doors and you are in your own cinema: comfort, function and luxury in one.",
+          "nl": "Deuren dicht, en je waant je in je eigen thuisbioscoop: comfort, functionaliteit en luxe in één."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-thuisbioscoop-7.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-3.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-1.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-2.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-4.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-5.webp"
+        },
+        {
+          "src": "/media/project-thuisbioscoop-6.webp"
+        }
+      ]
+    },
+    {
+      "id": "interieur-op-maat",
+      "title": {
+        "en": "Bespoke interior",
+        "nl": "Interieur op maat"
+      },
+      "category": {
+        "en": "Interior",
+        "nl": "Interieur"
+      },
+      "summary": {
+        "en": "The style of the kitchen carried through the whole house: cabinets and a TV wall in the same look.",
+        "nl": "De stijl van de keuken doorgetrokken door het hele huis: kasten en een TV-wand in dezelfde uitstraling."
+      },
+      "story": {
+        "request": {
+          "en": "Carry the style of the dark brown luxury kitchen through the whole house.",
+          "nl": "De stijl van de luxe donkerbruine keuken doortrekken door het hele huis."
+        },
+        "design": {
+          "en": "Bespoke cabinets and an elegant TV wall, all in the same look.",
+          "nl": "Maatwerkkasten en een elegante TV-wand, volledig in dezelfde uitstraling."
+        },
+        "result": {
+          "en": "An interior that forms a single whole, with a warm, luxurious feel.",
+          "nl": "Een interieur dat één geheel vormt, met een warme, luxe sfeer."
+        }
+      },
+      "images": [
+        {
+          "src": "/media/project-interieur-op-maat-2.webp"
+        },
+        {
+          "src": "/media/project-interieur-op-maat-1.webp"
+        },
+        {
+          "src": "/media/project-interieur-op-maat-3.webp"
+        }
+      ]
+    }
+  ]
 }

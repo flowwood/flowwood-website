@@ -74,7 +74,8 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   Mollie and set `x_fw_status` to paid, or cancel the sale order (releasing the stock; cancelled orders stay in Odoo). The
   Mollie webhook (on localhost the status poll) then fulfils a paid order: emails the shop once (`x_fw_notified`, sent by Odoo)
   and invoices it once (`x_fw_done`): posted invoice, payment in the Mollie journal, and Odoo emails the
-  invoice to the customer. Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook answers
+  invoice to the customer (one email: Odoo's invoice template, restyled by `odoo-documents.mjs`; the invoice gets the short
+  order number as reference and shows prices incl. VAT). Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook answers
   500 and Mollie retries. `POST /api/order/nightly?token=ODOO_WEBHOOK_TOKEN` (`.github/workflows/odoo-sync.yml`) rechecks
   pending orders older than a day and retries paid ones not yet notified or invoiced.
 * **Abuse.** `functions/_lib/guard.js`: same-origin check and Turnstile on the contact form; per-IP limits are a Cloudflare
@@ -109,7 +110,8 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
 model.json         THE product model (JSON Schema): the shape build/products.mjs maps every Odoo product to and validates
 docker-compose.odoo.yml  local Odoo 20 + Postgres on http://localhost:8069
 content/
-  site.json        locales, routes (localised slugs), UI strings, page copy
+  site.json        locales, routes (localised slugs), UI strings, page copy, and the projects (`projects`: id = URL slug,
+                   story in three steps, images[0] is the cover; one page per project under /{locale}/projecten|projects/{id}/)
   catalog.json     custom-size pricing, delivery, collections (products are referenced by id)
   media/           site images, referenced by URI (/media/…) from site.json
   schema/          JSON Schemas for site.json and catalog.json: editor hints ($schema in each JSON) and enforced by the
@@ -136,7 +138,8 @@ src/
     <block>.js            custom element <fw-block> (optional, only if it has behaviour)
   components/field/   shared form field (label, hint, input/select/textarea, error), nested in contact and checkout;
                       FwElement.validates() wires its aria-invalid/aria-describedby
-  pages/<page>.js  composes blocks for a page: { route, render(ctx), meta?, current?, lcp?, customSize?, blocks? }
+  pages/<page>.js  composes blocks for a page: { route, render(ctx), meta?, current?, lcp?, customSize?, blocks?, items? }
+                   (items({ catalog, site }) → one page per item id under the route: products, projects)
   layout.js        the HTML document shell
   sw.js            service-worker source (build injects version, page list and hashed asset list)
   fonts/           self-hosted woff2 (variable)
@@ -150,7 +153,13 @@ build/
                    `--terms` also prints the shop's terms on every invoice of the company. `--env <file>` picks the
                    credentials (default `.dev.vars`; the real Odoo is in the gitignored `.odoo.env`).
                    `--import <dir>` also loads products from a content folder of the old git layout (one-time migration:
-                   `git archive 35f2acc content`), with `--stock <file.json>` (`{ "<product>": n }`) their stock
+                   `git archive 35f2acc content`), with `--stock <file.json>` (`{ "<product>": n }`) their stock.
+                   It also applies the customer documents from `odoo-documents.mjs` and sets the languages' dates to day first
+  odoo-documents.mjs  the customer's invoice email and invoice PDF in the site's design: an email layout (`flowwood.mail_layout`)
+                   and the invoice email template's subject, sender, reply-to and body; a document layout for every PDF
+                   (`flowwood.external_layout`, fonts from Google Fonts) and a "Paid" status on the invoice. Colours and fonts
+                   come from `base.css`, copy from `site.json → ui.invoiceEmail`, one set per language, picked by the
+                   customer's language in Odoo
   check.mjs        validates dist/: ids, data-component, BEM, hreflang, budgets
   serve.mjs        dev server with rebuild-on-change; forwards /api/* to functions.mjs
   functions.mjs    local Pages Functions runtime for `npm run dev` (port 8788, restarted by `node --watch`): routes
@@ -222,6 +231,8 @@ Every block is designed and verified at three viewports. A change is not done un
 * Product images come from Odoo (main photo = the product image, plus `x_fw_alt_image`/`x_fw_hero_image`, each with a
   focal point `x_fw_*_position` like "50% 60%"). The build resolves them to `{ src, width, height, position }` (size read
   from the file: WebP, JPEG, PNG; a main photo above 1600px is fetched at 1024px, another photo above 1600px fails the build).
+* Project photos are committed as `content/media/project-<id>-<n>.webp`: at most 1440px, upright (apply the camera's
+  EXIF rotation before encoding) and under the 60 KB gzip image budget.
 * Other images (`site.json`): `{ "src": "/media/<file>", "position": "50% 60%" }`; the build reads `width`/`height`
   from the file and content-hashes it. An absolute `https` URI is used as is and needs `width`/`height` in the JSON.
 * `content/site.json` and `content/catalog.json` stay in canonical form (`JSON.stringify(…, null, 2)` + newline);
