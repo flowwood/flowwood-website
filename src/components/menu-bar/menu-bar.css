@@ -17,8 +17,9 @@
   padding: 0 var(--gutter-bar); font-size: 12px;
 }
 .menu-bar__nav {
-  display: flex; gap: clamp(16px, 1.8vw, 32px); align-items: center; min-width: 0;
-  padding: 12px 0; overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  --nav-gap: clamp(16px, 1.8vw, 32px);
+  display: flex; align-items: stretch; align-self: stretch; min-width: 0;
+  margin-inline: calc(var(--nav-gap) / -2); overflow-x: auto; scrollbar-width: none; white-space: nowrap;
 }
 .menu-bar__nav { --fade-start: 0px; --fade-end: 0px; }
 .menu-bar__nav[data-more~='start'] { --fade-start: 28px; }
@@ -27,7 +28,10 @@
   -webkit-mask-image: linear-gradient(to right, transparent, var(--c-ink) var(--fade-start), var(--c-ink) calc(100% - var(--fade-end)), transparent);
   mask-image: linear-gradient(to right, transparent, var(--c-ink) var(--fade-start), var(--c-ink) calc(100% - var(--fade-end)), transparent);
 }
-.menu-bar__link { --marker-bottom: -8px; color: var(--c-nav); }
+.menu-bar__link {
+  --marker-inset: calc(var(--nav-gap) / 2); --marker-bottom: 12px;
+  display: flex; align-items: center; padding-inline: calc(var(--nav-gap) / 2); color: var(--c-nav);
+}
 .menu-bar__link:hover, .menu-bar__link[aria-current='page'] { color: var(--c-paper); }
 .menu-bar__actions { display: flex; align-items: center; gap: 4px; flex: none; margin-right: -12px; }
 
@@ -54,11 +58,12 @@
   .menu-bar__inner { display: contents; letter-spacing: 0.02em; }
   .menu-bar__actions { grid-row: 1; grid-column: 2; justify-self: end; margin-right: calc(var(--gutter-bar) - 12px); }
   .menu-bar__nav {
-    grid-row: 2; grid-column: 1 / -1; justify-content: space-between; padding: 0 var(--gutter-bar);
+    --nav-gap: calc(2 * var(--gutter-bar));
+    grid-row: 2; grid-column: 1 / -1; justify-content: space-between; margin-inline: 0; padding: 0;
     border-top: 1px solid color-mix(in srgb, var(--c-paper) 10%, transparent);
   }
   .menu-bar__nav[data-more] { -webkit-mask-image: none; mask-image: none; }
-  .menu-bar__link { --marker-bottom: -12px; }
+  .menu-bar__link { --marker-bottom: 0px; }
   .menu-bar__link--home { display: none; }
   .menu-bar__language { margin-right: 0; padding: 0 4px; }
 }
