@@ -1,6 +1,5 @@
 import { bem, esc, img } from '../../js/bem.js';
 
-const number = (index) => String(index + 1).padStart(2, '0');
 const COVER_SHAPES = ['wide', 'narrow', 'narrow', 'wide'];
 const coverShape = (index) => COVER_SHAPES[index % COVER_SHAPES.length];
 
@@ -12,7 +11,7 @@ function card(b, { i18n }, p, index) {
   return `<li ${b('item', { key, mods: { [shape]: true } })} data-reveal>
     <a ${b('link', { key })} href="${i18n.url('projects', i18n.locale, p.id)}">
       <div ${b('media', { key, cls: 'media', mods: { [shape]: true } })}>${img(p.images[0], { attrs: b('image', { key }), alt: photoAlt(i18n, p, 1), priority: index === 0 ? true : index > 1 && 'low' })}</div>
-      <h2 ${b('name', { key, cls: 'product-name' })}><span ${b('number', { key })}>${number(index)}</span>${esc(i18n.loc(p.title))}</h2>
+      <h2 ${b('name', { key, cls: 'product-name' })}>${esc(i18n.loc(p.title))}</h2>
       <p ${b('summary', { key })}>${esc(i18n.loc(p.summary))}</p>
     </a>
   </li>`;
