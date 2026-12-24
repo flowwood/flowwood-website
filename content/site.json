@@ -99,7 +99,9 @@
     "address": 200,
     "postcode": 12,
     "city": 100,
-    "notes": 1000
+    "notes": 1000,
+    "vat": 20,
+    "company": 150
   },
   "socials": [
     {
@@ -306,7 +308,7 @@
         "en": "Terms and conditions",
         "nl": "Algemene voorwaarden"
       },
-      "updated": "2026-11-17",
+      "updated": "2026-12-24",
       "sections": [
         {
           "title": {
@@ -318,13 +320,15 @@
               "These terms and conditions apply to every order you place as a consumer on this website.",
               "The seller is {legalName}, {address}, enterprise number {enterpriseNumber}, VAT number BE {enterpriseNumber}.",
               "You can reach us by email at {email} or by phone on {phone}.",
-              "You can view, save and print these terms at any time. We also email them to you with the confirmation of your order."
+              "You can view, save and print these terms at any time. We also email them to you with the confirmation of your order.",
+              "If you order as a business, with your VAT number, these terms apply too, except for the right of withdrawal and the other rules the law grants to consumers only."
             ],
             "nl": [
               "Deze algemene voorwaarden gelden voor elke bestelling die je als consument plaatst op deze website.",
               "De verkoper is {legalName}, {address}, ondernemingsnummer {enterpriseNumber}, btw-nummer BE {enterpriseNumber}.",
               "Je bereikt ons per e-mail via {email} of telefonisch op {phone}.",
-              "Je kunt deze voorwaarden altijd bekijken, bewaren en afdrukken. Bij de bevestiging van je bestelling sturen we ze je ook per e-mail."
+              "Je kunt deze voorwaarden altijd bekijken, bewaren en afdrukken. Bij de bevestiging van je bestelling sturen we ze je ook per e-mail.",
+              "Bestel je als onderneming, met je btw-nummer, dan gelden deze voorwaarden ook, behalve het herroepingsrecht en de andere regels die de wet alleen aan consumenten toekent."
             ]
           }
         },
@@ -372,11 +376,13 @@
           "body": {
             "en": [
               "All prices are in euros and include VAT. Delivery and placement are free. No costs are added beyond what you see in the overview.",
-              "You pay the price shown on the website at the time of your order."
+              "You pay the price shown on the website at the time of your order.",
+              "If you order as a business, checkout shows prices excluding VAT and the VAT separately. If you provide a confirmed VAT number from another EU country and we deliver outside Belgium, we charge no Belgian VAT."
             ],
             "nl": [
               "Alle prijzen zijn in euro en inclusief btw. Levering en plaatsing zijn gratis. Er komen geen andere kosten bij dan wat je in het overzicht ziet.",
-              "Je betaalt de prijs die op de website stond op het moment van je bestelling."
+              "Je betaalt de prijs die op de website stond op het moment van je bestelling.",
+              "Bestel je als onderneming, dan zie je bij het afrekenen de prijzen exclusief btw en de btw apart. Lever je een bevestigd btw-nummer uit een ander EU-land aan en leveren we buiten België, dan rekenen we geen Belgische btw aan."
             ]
           }
         },
@@ -567,7 +573,7 @@
         "en": "Privacy statement",
         "nl": "Privacyverklaring"
       },
-      "updated": "2026-11-17",
+      "updated": "2026-12-24",
       "sections": [
         {
           "title": {
@@ -602,6 +608,7 @@
             "en": [
               "Contact form: your name, your email address, your phone number if you enter it, and your message.",
               "Checkout: your name, email address and phone number, your delivery address, your billing address if it differs, and any delivery notes.",
+              "Ordering as a business: your VAT number and company name.",
               "Orders: what you order, the price, the details you enter at checkout, the payment status and the reference of your payment at Mollie. Mollie processes your payment; we receive no card or bank details, only confirmation that you paid.",
               "Address suggestions: what you type in the address fields at checkout, to suggest and check addresses.",
               "Technical data: as with any website, our hosting receives your IP address and details about your browser, to deliver and secure the pages.",
@@ -610,6 +617,7 @@
             "nl": [
               "Contactformulier: je naam, je e-mailadres, je telefoonnummer als je dat invult, en je bericht.",
               "Afrekenen: je naam, e-mailadres en telefoonnummer, je leveringsadres, je factuuradres als dat anders is, en eventuele leveringsnotities.",
+              "Bestellen als bedrijf: je btw-nummer en bedrijfsnaam.",
               "Bestellingen: wat je bestelt, de prijs, de gegevens die je bij het afrekenen invult, de betaalstatus en de referentie van je betaling bij Mollie. Mollie verwerkt je betaling; wij krijgen geen kaart- of bankgegevens, alleen de bevestiging dat er betaald is.",
               "Adressuggesties: wat je bij het afrekenen in de adresvelden typt, om adressen voor te stellen en te controleren.",
               "Technische gegevens: zoals bij elke website ontvangt onze hosting je IP-adres en gegevens over je browser, om de pagina’s te leveren en te beveiligen.",
@@ -701,12 +709,14 @@
               "Cloudflare (Cloudflare, Inc., United States): hosts the website, processes the forms and orders. Every visit passes through their network. Cloudflare also provides Turnstile, the check on the contact form.",
               "Odoo (Odoo S.A., Belgium): our back office. It stores messages from the contact form, your customer and order data and your invoices, and sends our emails.",
               "OpenStreetMap Nominatim (OpenStreetMap Foundation, United Kingdom) and Photon (Komoot GmbH, Germany): your browser sends them what you type in the address fields at checkout, along with your IP address, to suggest and check addresses. Your name, email address and phone number are not sent.",
+              "VIES, the European Commission’s VAT register: if you order as a business, we send it your VAT number to check it and look up your company details.",
               "Mollie (Mollie B.V., the Netherlands): processes your payment. We give Mollie the amount, your order number and your language; you enter your payment details directly with Mollie. Mollie is responsible for processing the payment itself, under its own privacy statement."
             ],
             "nl": [
               "Cloudflare (Cloudflare, Inc., Verenigde Staten): host de website, verwerkt de formulieren en bestellingen. Elk bezoek loopt via hun netwerk. Cloudflare levert ook Turnstile, de controle op het contactformulier.",
               "Odoo (Odoo S.A., België): onze administratie. Odoo bewaart de berichten van het contactformulier, je klant- en bestelgegevens en je facturen, en verstuurt onze e-mails.",
               "OpenStreetMap Nominatim (OpenStreetMap Foundation, Verenigd Koninkrijk) en Photon (Komoot GmbH, Duitsland): je browser stuurt hen rechtstreeks wat je bij het afrekenen in de adresvelden typt, samen met je IP-adres, om adressen voor te stellen en te controleren. Je naam, e-mailadres en telefoonnummer gaan niet mee.",
+              "VIES, het btw-register van de Europese Commissie: bestel je als bedrijf, dan sturen we je btw-nummer ernaartoe om het te controleren en je bedrijfsgegevens op te zoeken.",
               "Mollie (Mollie B.V., Nederland): verwerkt je betaling. We geven Mollie het bedrag, je bestelnummer en je taal; je betaalgegevens vul je rechtstreeks bij Mollie in. Voor de verwerking van de betaling zelf is Mollie verantwoordelijk, volgens zijn eigen privacyverklaring."
             ]
           }
@@ -1709,6 +1719,94 @@
       "removeSoldOut": {
         "en": "Remove sold-out items",
         "nl": "Verwijder uitverkochte stukken"
+      },
+      "exclVat": {
+        "en": "excl. VAT",
+        "nl": "excl. btw"
+      },
+      "vatRate": {
+        "en": "VAT {rate}%",
+        "nl": "Btw {rate}%"
+      },
+      "vatExempt": {
+        "en": "VAT exempt",
+        "nl": "vrijgesteld van btw"
+      },
+      "business": {
+        "en": "I’m ordering as a business",
+        "nl": "Ik bestel als bedrijf"
+      },
+      "businessHint": {
+        "en": "Prices excluding VAT and an invoice with your VAT number.",
+        "nl": "Prijzen exclusief btw en een factuur op je btw-nummer."
+      },
+      "company": {
+        "en": "Company",
+        "nl": "Bedrijf"
+      },
+      "vatNumber": {
+        "en": "VAT number",
+        "nl": "Btw-nummer"
+      },
+      "vatNumberHint": {
+        "en": "Belgian, Dutch or Luxembourg. We look up your company and fill in its details.",
+        "nl": "Belgisch, Nederlands of Luxemburgs. We zoeken je bedrijf op en vullen de gegevens in."
+      },
+      "vatNumberError": {
+        "en": "Enter a valid VAT number, like BE0123456749.",
+        "nl": "Vul een geldig btw-nummer in, zoals BE0123456749."
+      },
+      "companyName": {
+        "en": "Company name",
+        "nl": "Bedrijfsnaam"
+      },
+      "companyNameError": {
+        "en": "Enter the company name.",
+        "nl": "Vul de bedrijfsnaam in."
+      },
+      "lookupChecking": {
+        "en": "Looking up your company…",
+        "nl": "Bedrijf opzoeken…"
+      },
+      "lookupValid": {
+        "en": "Found: {name}.",
+        "nl": "Gevonden: {name}."
+      },
+      "lookupNameless": {
+        "en": "VAT number confirmed. Enter the company name yourself.",
+        "nl": "Btw-nummer bevestigd. Vul de bedrijfsnaam zelf in."
+      },
+      "lookupInvalid": {
+        "en": "Not found in the EU VAT register. Check the number, or enter your details yourself.",
+        "nl": "Niet gevonden in het Europese btw-register. Controleer het nummer, of vul je gegevens zelf in."
+      },
+      "lookupUnavailable": {
+        "en": "The EU VAT register isn’t answering right now. Enter your details yourself.",
+        "nl": "Het Europese btw-register antwoordt nu niet. Vul je gegevens zelf in."
+      },
+      "noteExempt": {
+        "en": "Intra-Community supply: we charge no VAT, you account for it in your own country.",
+        "nl": "Intracommunautaire levering: wij rekenen geen btw aan, je geeft ze aan in je eigen land."
+      },
+      "noteUnconfirmed": {
+        "en": "We charge {rate}% Belgian VAT as long as your VAT number isn’t confirmed in the EU register.",
+        "nl": "We rekenen {rate}% Belgische btw aan zolang je btw-nummer niet bevestigd is in het Europese register."
+      },
+      "noteBelgium": {
+        "en": "You’re having it delivered in Belgium, so we charge {rate}% Belgian VAT.",
+        "nl": "Je laat leveren in België, dus we rekenen {rate}% Belgische btw aan."
+      },
+      "vatRefused": {
+        "en": "We couldn’t confirm your VAT number, so the total now includes {rate}% VAT. Nothing was charged. Check the total and order again, or contact us:",
+        "nl": "We konden je btw-nummer niet bevestigen, dus het totaal is nu met {rate}% btw. Er is niets aangerekend. Kijk het totaal na en bestel opnieuw, of neem contact op:"
+      },
+      "businessWithdrawal": {
+        "en": "Business orders have no right of withdrawal.",
+        "nl": "Voor zakelijke bestellingen geldt geen herroepingsrecht."
+      },
+      "lookupFilled": {
+        "en": "We have just added your company details. Check them and the total, then order again. Questions?",
+        "nl": "We hebben net je bedrijfsgegevens aangevuld. Kijk ze en het totaal na en bestel dan opnieuw. Vragen?"
       }
     },
     "contact": {

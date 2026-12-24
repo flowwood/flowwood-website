@@ -1,11 +1,15 @@
 import site from '../../content/site.json' with { type: 'json' };
 import { esc } from '../../src/js/bem.js';
 import { CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, PAID_STATES, createOdoo, replaceWith } from '../../src/js/odoo.js';
+import { VAT_RATE } from '../../src/js/vat.js';
 
 const ODOO_TIMEOUT_MS = 15_000;
 const TAX_INCLUDED = 'tax_included';
+const TAX_EXCLUDED = 'tax_excluded';
 const SALE_FIELDS = ['client_order_ref', 'state', 'amount_total', 'invoice_ids', 'write_date', ...Object.values(ORDER_FIELDS)];
 const cents = (amount) => Math.round(amount * 100);
+const taxModeOf = (order) => (order.customer.company ? TAX_EXCLUDED : TAX_INCLUDED);
+const unitPriceOf = (order, price) => (order.customer.company ? price / (1 + VAT_RATE / 100) : price);
 export const orderNumber = (id) => id.slice(0, 8).toUpperCase();
 const onRecords = (model, ids) => ({ context: { active_model: model, active_ids: ids } });
 const byProduct = (pairs) => pairs.reduce((m, [product, qty]) => m.set(product, (m.get(product) ?? 0) + qty), new Map());
@@ -76,18 +80,40 @@ async function addressValues(odoo, address) {
   return { name: address.name, street: address.address, street2: address.address2 || false, zip: address.postcode, city: address.city, country_id: country.id };
 }
 
-async function contact(odoo, order, address, type) {
+const PRIVATE_CUSTOMERS = [['commercial_partner_id.is_company', '=', false]];
+
+async function contact(odoo, order, address, type, company) {
   const { email, phone } = order.customer;
   const values = await addressValues(odoo, address);
-  const same = await odoo.one('res.partner', [['email', '=ilike', email], ...Object.entries(values).map(([field, value]) => [field, '=', value])]);
+  const known = [['email', '=ilike', email], ...(company ? [['parent_id', '=', company]] : PRIVATE_CUSTOMERS)];
+  const same = await odoo.one('res.partner', [...known, ...Object.entries(values).map(([field, value]) => [field, '=', value])]);
   if (same) return same.id;
-  const main = await odoo.one('res.partner', [['email', '=ilike', email], ['parent_id', '=', false]]);
-  return odoo.create('res.partner', { ...values, email, phone, lang: ODOO_LANG[order.locale], ...(main && { parent_id: main.id, type }) });
+  const parent = company ?? (await odoo.one('res.partner', [...known, ['parent_id', '=', false]]))?.id;
+  return odoo.create('res.partner', { ...values, email, phone, lang: ODOO_LANG[order.locale], ...(parent && { parent_id: parent, type }) });
+}
+
+async function companyPartner(odoo, order) {
+  const { company, billing, email, phone } = order.customer;
+  if (!company) return undefined;
+  const found = await odoo.one('res.partner', [['vat', '=', company.vat], ['name', '=', company.name], ['parent_id', '=', false]]);
+  if (found) return found.id;
+  const values = { ...(await addressValues(odoo, billing)), name: company.name, vat: company.vat, is_company: true };
+  return odoo.create('res.partner', { ...values, email, phone, lang: ODOO_LANG[order.locale] });
+}
+
+async function businessTax(odoo, { exemptSince }) {
+  const { account_sale_tax_id: [standard] } = await odoo.one('res.company', [], ['account_sale_tax_id']);
+  const intraCommunity = [['original_tax_ids', 'in', [standard]], ['fiscal_position_ids.vat_required', '=', true], ['amount', '=', 0]];
+  const tax = exemptSince ? (await odoo.one('account.tax', intraCommunity))?.id : standard;
+  const position = tax && (await odoo.one('account.fiscal.position', [['tax_ids', 'in', [tax]]]));
+  if (!position) throw new Error(`Odoo: no ${exemptSince ? 'intra-Community' : 'domestic'} sale tax with a fiscal position`);
+  return { tax, position: position.id };
 }
 
 async function partners(odoo, order) {
-  const invoice = await contact(odoo, order, order.customer.billing, 'invoice');
-  const shipping = await contact(odoo, order, order.customer.shipping, 'delivery');
+  const company = await companyPartner(odoo, order);
+  const invoice = await contact(odoo, order, order.customer.billing, 'invoice', company);
+  const shipping = await contact(odoo, order, order.customer.shipping, 'delivery', company);
   const { commercial_partner_id: [partner] } = await odoo.one('res.partner', [['id', '=', invoice]], ['commercial_partner_id']);
   return { partner_id: partner, partner_invoice_id: invoice, partner_shipping_id: shipping };
 }
@@ -99,17 +125,17 @@ async function variant(odoo, product, codes, lang) {
   return found;
 }
 
-async function orderLine(odoo, line, lang) {
+async function orderLine(odoo, order, line, lang) {
   const [product, finish, size] = line.key.split(':');
   const codes = [finish, !line.custom && size].filter(Boolean);
   const found = await variant(odoo, product, codes, lang);
   const name = line.custom ? `${line.finish} · ${line.size}` : found.display_name;
-  return { product_id: found.id, name, product_uom_qty: line.qty, price_unit: line.price };
+  return { product_id: found.id, name, product_uom_qty: line.qty, price_unit: unitPriceOf(order, line.price) };
 }
 
-async function deliveryLine(odoo, deliveryCents) {
-  if (deliveryCents <= 0) return [];
-  return [{ product_id: (await variant(odoo, CODES.delivery, [])).id, product_uom_qty: 1, price_unit: deliveryCents / 100 }];
+async function deliveryLine(odoo, order, price) {
+  if (price <= 0) return [];
+  return [{ product_id: (await variant(odoo, CODES.delivery, [])).id, product_uom_qty: 1, price_unit: unitPriceOf(order, price) }];
 }
 
 function assertTotal(order, record, what) {
@@ -136,16 +162,18 @@ export async function cancelOrder(odoo, order, status) {
   await updateOrder(odoo, order, { status });
 }
 
-export async function placeOrder(odoo, order, { deliveryCents }) {
+export async function placeOrder(odoo, order, { deliveryPrice }) {
   const snapshot = { locale: order.locale, customer: order.customer, lines: order.lines, total_cents: order.total_cents };
   const lang = ODOO_LANG[order.locale];
-  const productLines = await Promise.all(order.lines.map((line) => orderLine(odoo, line, lang)));
+  const productLines = await Promise.all(order.lines.map((line) => orderLine(odoo, order, line, lang)));
   const productOfVariant = new Map(productLines.map((values, i) => [values.product_id, order.lines[i].product]));
-  const lines = [...productLines, ...(await deliveryLine(odoo, deliveryCents))].map((values) => [0, 0, values]);
+  const business = order.customer.company && (await businessTax(odoo, order.customer.company));
+  const lines = [...productLines, ...(await deliveryLine(odoo, order, deliveryPrice))].map((values) => [0, 0, { ...values, ...(business && { tax_ids: replaceWith([business.tax]) }) }]);
   const values = {
     ...(await partners(odoo, order)),
+    ...(business && { fiscal_position_id: business.position }),
     client_order_ref: order.id,
-    document_tax_mode: TAX_INCLUDED,
+    document_tax_mode: taxModeOf(order),
     order_line: lines,
     [ORDER_FIELDS.order]: JSON.stringify(snapshot),
     [ORDER_FIELDS.status]: 'pending',
@@ -193,7 +221,7 @@ export async function invoiceOnce(odoo, order) {
   if (order.state !== 'sale') throw new Error(`Odoo: paid order ${order.id} is ${order.state} in Odoo`);
   const invoice = await invoiced(odoo, order);
   if (invoice.state === 'draft') {
-    await odoo.write('account.move', [invoice.id], { ref: orderNumber(order.id), document_tax_mode: TAX_INCLUDED });
+    await odoo.write('account.move', [invoice.id], { ref: orderNumber(order.id), document_tax_mode: taxModeOf(order) });
     await odoo.call('account.move', 'action_post', { ids: [invoice.id] });
   }
   assertTotal(order, invoice, 'invoice');

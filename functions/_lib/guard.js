@@ -6,6 +6,8 @@ export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 export const severalLines = (value) => String(value ?? '').replace(/\r\n?/g, '\n').trim();
 
+export const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
 export const sameOrigin = (request) => request.headers.get('Origin') === new URL(request.url).origin;
 
 const clientIp = (request) => request.headers.get('CF-Connecting-IP') || '';

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { ATTRIBUTES, CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, PATIENT, createOdoo, replaceWith } from '../src/js/odoo.js';
 import { createI18n } from '../src/js/i18n.js';
 import { esc } from '../src/js/bem.js';
+import { VAT_RATE } from '../src/js/vat.js';
 import { legalText } from '../src/components/legal/legal.template.js';
 import { MAIL_LAYOUT, REPORT_LAYOUT, documentsOf } from './odoo-documents.mjs';
 
@@ -152,14 +153,13 @@ async function ensureHeights(attribute, products) {
   return ids;
 }
 
-const SALE_TAX_NAME = '21% incl. website';
-const SALE_TAX_RATE = 21;
+const SALE_TAX_NAME = `${VAT_RATE}% incl. website`;
 const PRICE_INCLUDED = { active: true, price_include_override: 'tax_included' };
 
 async function defaultSaleTax() {
   const { account_sale_tax_id: tax } = await odoo.one('res.company', [], ['account_sale_tax_id']);
-  const found = tax && (await odoo.one('account.tax', [['id', '=', tax[0]], ['amount_type', '=', 'percent'], ['amount', '=', SALE_TAX_RATE]]));
-  if (!found) throw new Error(`odoo-seed: the company's default sale tax must be ${SALE_TAX_RATE}%`);
+  const found = tax && (await odoo.one('account.tax', [['id', '=', tax[0]], ['amount_type', '=', 'percent'], ['amount', '=', VAT_RATE]]));
+  if (!found) throw new Error(`odoo-seed: the company's default sale tax must be ${VAT_RATE}%`);
   return found.id;
 }
 

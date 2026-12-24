@@ -139,6 +139,26 @@ customElements.define(
       return !this.part('address').matches(':disabled');
     }
 
+    get empty() {
+      return ['address', 'postcode', 'city'].every((name) => !this.part(name).value.trim());
+    }
+
+    isAt({ address, postcode }) {
+      return fold(this.part('address').value) === fold(address) && samePostcode(this.part('postcode').value, postcode);
+    }
+
+    fill({ country, address, postcode, city }) {
+      const select = this.part('country');
+      this.resetCheck();
+      select.value = country;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      this.part('address').value = address;
+      this.part('postcode').value = postcode;
+      this.part('city').value = city;
+      this.tidyPostcode();
+      for (const name of ['address', 'postcode', 'city']) if (this.part(name).ariaInvalid === 'true') reflectValidity(this.part(name));
+    }
+
     part(name) {
       return this.closest('form').elements[`${this.namePrefix}${name}`];
     }
@@ -263,19 +283,17 @@ customElements.define(
       }
     }
 
+    fillConfirmed(address) {
+      this.fill(address);
+      this.accepted.add(this.current().key);
+    }
+
     pick(index) {
       const item = this.items[index];
       if (!item) return;
       const input = this.part('address');
       this.closeSuggestions();
-      this.resetCheck();
-      this.part('country').value = item.country;
-      this.postcodeFor();
-      input.value = item.complete ? item.line : `${item.line} `;
-      this.part('postcode').value = item.postcode;
-      this.part('city').value = item.city;
-      this.tidyPostcode();
-      for (const name of ['address', 'postcode', 'city']) if (this.part(name).ariaInvalid === 'true') reflectValidity(this.part(name));
+      this.fill({ ...item, address: item.complete ? item.line : `${item.line} ` });
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
       if (!item.complete) return;

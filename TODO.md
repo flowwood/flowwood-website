@@ -22,6 +22,17 @@
 - [ ] Mollie webhook and the nightly run can fulfil the same order at once (Odoo has no compare-and-set over the API);
       every step checks Odoo first, so a clash is unlikely but could create a second invoice. Watch the first weeks.
 
+## Business orders
+
+- [ ] Fill in Flowwood's own VAT number and address on the company in Odoo: invoices must show them.
+- [ ] Register Flowwood on Peppol in Odoo (Accounting → Settings): e-invoices between Belgian companies are mandatory since
+      January 2026. Until then Odoo only emails the PDF.
+- [ ] Have the accountant confirm the 0% rule for NL and LU (our own team delivers and places: keep proof of transport) and
+      file the intra-Community listing.
+- [ ] Keep Odoo's tax rounding on "globally" (the Belgian default): per line, a 0% order with several lines can miss its
+      total by a cent and be refused.
+- [ ] Have the business lines in the terms reviewed.
+
 ## Odoo go-live
 
 - [ ] Odoo Online on the Custom plan (JSON-2 API and custom fields); Belgian company, nl_NL + en_US active, default

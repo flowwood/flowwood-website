@@ -3,8 +3,10 @@ import catalogData from '../../../dist/data/catalog.json' with { type: 'json' };
 import { createCatalog, describe, sum } from '../../../src/js/catalog.js';
 import { createI18n } from '../../../src/js/i18n.js';
 import { ORDER_FIELDS } from '../../../src/js/odoo.js';
-import { EMAIL, bearerToken, oneLine, sameOrigin, sameSecret, severalLines } from '../../_lib/guard.js';
+import { isIntraCommunity, parseVat, withoutVat } from '../../../src/js/vat.js';
+import { EMAIL, bearerToken, json, oneLine, sameOrigin, sameSecret, severalLines } from '../../_lib/guard.js';
 import { cancelOrder, connect, emailShop, findOrder, htmlOf, invoiceOnce, orderNumber, ordersWhere, placeOrder, updateOrder } from '../../_lib/odoo-order.js';
+import { lookupVat } from '../../_lib/vies.js';
 
 const MOLLIE = 'https://api.mollie.com/v2/payments';
 const MOLLIE_TIMEOUT_MS = 15_000;
@@ -22,7 +24,6 @@ const catalog = createCatalog(catalogData);
 const { delivery } = catalogData;
 const postcodeOf = new Map(delivery.countries.map((c) => [c.code, new RegExp(`^(?:${c.postcode})$`, 'v')]));
 
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const originOf = (request) => new URL(request.url).origin;
 
 function readCustomer(details) {
@@ -31,10 +32,11 @@ function readCustomer(details) {
     if ((!value && !optional) || value.length > (site.limits[limit] ?? Infinity) || (value && !valid(value))) invalid.push(name);
     return value;
   };
-  const address = (prefix) => {
+  const company = details.business === true ? { name: take('company'), vat: parseVat(take('vat', { valid: parseVat }))?.full } : null;
+  const address = (prefix, contactName) => {
     const country = take(`${prefix}country`, { valid: (code) => postcodeOf.has(code) });
     return {
-      name: take(`${prefix}name`, { limit: 'name' }),
+      name: contactName ?? take(`${prefix}name`, { limit: 'name' }),
       address: take(`${prefix}address`, { limit: 'address' }),
       address2: prefix ? '' : take('address2', { limit: 'address', optional: true }),
       postcode: take(`${prefix}postcode`, { limit: 'postcode', valid: (v) => postcodeOf.get(country)?.test(v) }),
@@ -47,7 +49,8 @@ function readCustomer(details) {
     email: take('email', { valid: (v) => EMAIL.test(v) }),
     phone: take('phone'),
     shipping,
-    billing: details['same-billing'] === true ? shipping : address('billing-'),
+    billing: details['same-billing'] === true ? shipping : address('billing-', company ? shipping.name : undefined),
+    ...(company && { company }),
     notes: take('notes', { optional: true, value: severalLines(details.notes) }),
   };
   return { customer, invalid };
@@ -90,6 +93,11 @@ async function createPayment(env, { id, locale, totalCents, origin }) {
   return mollie(env, '', { method: 'POST', body: JSON.stringify(body) });
 }
 
+async function mayExempt({ company, shipping }) {
+  const vat = company && parseVat(company.vat);
+  return Boolean(vat) && isIntraCommunity(vat, shipping.country) && (await lookupVat(vat)).status === 'valid';
+}
+
 async function create(request, env) {
   if (!sameOrigin(request)) return json({ error: 'origin' }, 403);
   const body = Object(await request.json().catch(() => null));
@@ -97,11 +105,14 @@ async function create(request, env) {
   const lines = readLines(createI18n(site, locale), Object.entries(Object(body.lines)));
   const { customer, invalid } = readCustomer(Object(body.details));
   if (!lines || invalid.length) return json({ error: 'invalid', fields: invalid }, 422);
+  const vatExempt = body.vatExempt === true;
+  if (vatExempt && !(await mayExempt(customer))) return json({ error: 'vat' }, 409);
+  if (vatExempt) customer.company.exemptSince = new Date().toISOString();
   const odoo = connect(env);
   const id = crypto.randomUUID();
-  const deliveryCents = Math.round(delivery.price * 100);
-  const totalCents = Math.round((sum(lines, (l) => l.price * l.qty) + delivery.price) * 100);
-  const { order, short } = await placeOrder(odoo, { id, locale, customer, lines, total_cents: totalCents }, { deliveryCents });
+  const total = sum(lines, (l) => l.price * l.qty) + delivery.price;
+  const totalCents = Math.round((vatExempt ? withoutVat(total) : total) * 100);
+  const { order, short } = await placeOrder(odoo, { id, locale, customer, lines, total_cents: totalCents }, { deliveryPrice: delivery.price });
   if (short.length) return json({ error: 'stock', products: short }, 409);
   const payment = await createPayment(env, { id, locale, totalCents, origin: originOf(request) }).catch((error) => console.error(error));
   if (!payment) {
@@ -125,10 +136,12 @@ const addressLines = (i18n, a) => [a.name, a.address, a.address2, `${a.postcode}
 
 function summaryLines(i18n, order) {
   const t = (key, vars) => i18n.t(`orderEmail.${key}`, vars);
+  const { company } = order.customer;
+  const money = (amount) => (company ? `${i18n.money(withoutVat(amount))} ${i18n.t('checkout.exclVat')}` : i18n.money(amount));
   return [
-    ...order.lines.flatMap((l) => [`${l.qty} × ${l.name} · ${l.finish} · ${l.size}: ${i18n.money(l.price * l.qty)}`, ...(l.custom ? [`  ${i18n.t('checkout.noWithdrawal')}`] : [])]),
-    `${t('delivery')}: ${delivery.price ? i18n.money(delivery.price) : i18n.t('checkout.free')}`,
-    `${t('total')}: ${i18n.money(order.total_cents / 100)} (${i18n.t('checkout.vat')})`,
+    ...order.lines.flatMap((l) => [`${l.qty} × ${l.name} · ${l.finish} · ${l.size}: ${money(l.price * l.qty)}`, ...(l.custom && !company ? [`  ${i18n.t('checkout.noWithdrawal')}`] : [])]),
+    `${t('delivery')}: ${delivery.price ? money(delivery.price) : i18n.t('checkout.free')}`,
+    `${t('total')}: ${i18n.money(order.total_cents / 100)} (${i18n.t(company?.exemptSince ? 'checkout.vatExempt' : 'checkout.vat')})`,
   ];
 }
 
@@ -139,9 +152,10 @@ function shopEmail(order) {
   const billing = JSON.stringify(customer.billing) === JSON.stringify(customer.shipping) ? [t('sameBilling')] : addressLines(i18n, customer.billing);
   return {
     replyTo: customer.email,
-    subject: t('shopSubject', { number: orderNumber(order.id), name: customer.shipping.name }),
+    subject: t('shopSubject', { number: orderNumber(order.id), name: customer.company?.name ?? customer.shipping.name }),
     html: htmlOf([
       `${customer.email} · ${customer.phone} · ${order.locale}`,
+      ...(customer.company ? [`${customer.company.name} · ${customer.company.vat}`] : []),
       '',
       ...summaryLines(i18n, order),
       '',

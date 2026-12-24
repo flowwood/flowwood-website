@@ -79,6 +79,16 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   500 and Mollie retries. `POST /api/order/nightly` with `Authorization: Bearer <ODOO_NIGHTLY_TOKEN>`
   (`.github/workflows/odoo-sync.yml`, secret `ODOO_NIGHTLY_TOKEN`) rechecks pending orders older than a day and retries
   paid ones not yet notified or invoiced, at most `NIGHTLY_MAX_ORDERS` per run.
+* **Business orders.** The toggle at the top of the checkout shows prices excluding VAT, the VAT and the total.
+  `src/js/vat.js` holds the rules for browser and Functions: number check (BE, NL, LU), `withoutVat()` and
+  `isIntraCommunity()`. Product prices stay VAT-inclusive; the net amount is always the rounded net of the whole total, which
+  is what Odoo computes too. A VAT number of another EU country that VIES confirms, delivered outside Belgium, pays 0%; every
+  other business order pays 21%. `/api/vat` (`functions/api/vat.js`, `functions/_lib/vies.js`) asks VIES for the company and
+  its address; "busy" is `unavailable`, never `invalid`, and neither blocks an order. The browser sends `vatExempt` only when
+  it showed 0%; `/api/order` asks VIES again and answers 409 `vat` when it cannot confirm, so nobody pays a total they did not
+  see. In Odoo the order gets a company partner (found by VAT number and name) with the person as contact, the company's default sale tax
+  or the intra-Community goods tax, its fiscal position and `tax_excluded` documents. Odoo adds Peppol to the invoice
+  email itself once the company is registered there.
 * **Abuse.** `functions/_lib/guard.js`: same-origin check and Turnstile on the contact form; per-IP limits are a Cloudflare
   WAF rule on the zone (see TODO.md), not code.
 * **Routing.** Every URL is a real file: `/{locale}/{slug}/`, with slugs localised in
@@ -136,6 +146,7 @@ src/
     i18n.js        isomorphic: t(), html() (escaped copy with markup filled into its placeholders), money(), url() for a locale
     fragments.js   isomorphic: markup shared by several blocks (breadcrumb, signature, contact links, footer-link href)
     catalog.js     isomorphic: pricing, cart line keys, option labels
+    vat.js         isomorphic: VAT rate, VAT number check, net amounts, intra-Community rule
     schema.js      isomorphic: JSON Schema validator (the subset content/schema uses), run by the build
     odoo.js        isomorphic: Odoo JSON-2 client and the Odoo names the site relies on (build and functions)
     store.js       browser: cart (localStorage, cross-tab), saved checkout details (opt-in) + in-memory product configuration
@@ -180,6 +191,7 @@ build/
                    `SHOP_EMAIL` overrides the shop's address for order and contact emails (testing)
   dom-audit.js     browser-side audit of the live DOM (paste into Playwright evaluate)
 functions/
+  api/vat.js       POST { vat }: company name and address from VIES (see Business orders). No env.
   api/stock.js     GET: live stock from Odoo (see Stock). Env: ODOO_*.
   api/odoo/webhook.js  Odoo automation rules post here (see Rebuild). Env: ODOO_WEBHOOK_TOKEN,
                    GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8), GITHUB_REPO; without the GitHub App it only logs.
