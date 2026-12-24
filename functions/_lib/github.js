@@ -1,6 +1,7 @@
 const GITHUB = 'https://api.github.com';
 const BRANCH = 'main';
 const TOKEN_SECONDS = 540;
+const GITHUB_TIMEOUT_MS = 10_000;
 const DEPLOY_WORKFLOWS = ['pages.yml', 'cloudflare.yml'];
 
 const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
@@ -20,6 +21,7 @@ async function appJwt(env) {
 async function github(path, token, init = {}) {
   const response = await fetch(`${GITHUB}${path}`, {
     ...init,
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'flowwood-website', 'X-GitHub-Api-Version': '2022-11-28', ...init.headers },
   });
   if (!response.ok) throw new Error(`GitHub ${response.status} ${path}`);

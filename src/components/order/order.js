@@ -1,12 +1,10 @@
-import { FwElement } from '../../js/element.js';
+import { FwElement, sleep } from '../../js/element.js';
 import { cart } from '../../js/store.js';
 
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CLOSED = ['failed', 'canceled', 'expired'];
 const POLL_MS = 3000;
 const POLLS = 10;
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function statusOf(id, signal) {
   try {

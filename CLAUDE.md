@@ -76,8 +76,9 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   and invoices it once (`x_fw_done`): posted invoice, payment in the Mollie journal, and Odoo emails the
   invoice to the customer (one email: Odoo's invoice template, restyled by `odoo-documents.mjs`; the invoice gets the short
   order number as reference and shows prices incl. VAT). Every Odoo step checks Odoo first, so a retry never duplicates; on failure the webhook answers
-  500 and Mollie retries. `POST /api/order/nightly?token=ODOO_WEBHOOK_TOKEN` (`.github/workflows/odoo-sync.yml`) rechecks
-  pending orders older than a day and retries paid ones not yet notified or invoiced.
+  500 and Mollie retries. `POST /api/order/nightly` with `Authorization: Bearer <ODOO_NIGHTLY_TOKEN>`
+  (`.github/workflows/odoo-sync.yml`, secret `ODOO_NIGHTLY_TOKEN`) rechecks pending orders older than a day and retries
+  paid ones not yet notified or invoiced, at most `NIGHTLY_MAX_ORDERS` per run.
 * **Abuse.** `functions/_lib/guard.js`: same-origin check and Turnstile on the contact form; per-IP limits are a Cloudflare
   WAF rule on the zone (see TODO.md), not code.
 * **Routing.** Every URL is a real file: `/{locale}/{slug}/`, with slugs localised in
@@ -95,14 +96,21 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
   `hreflang`. The language switch is plain links to the same route in the other locale. `/` redirects
   to the locale of the last page the visitor saw (localStorage `fw:locale`, set on every page, so both
   the language switch and a typed `/en/…` count), and to the default `nl` on a first visit.
-* **Speed, McMaster style.** Inline per-page critical CSS, self-hosted variable fonts (preloaded),
+* **Speed, McMaster style.** Inline per-page critical CSS (blocks in `LAZY_CSS_BLOCKS`, like the closed custom-size
+  dialog, ship as a hashed stylesheet linked in `<body>` right before the block), self-hosted variable fonts (preloaded,
+  `wght` axis trimmed to the weights the CSS uses, with metric-matched local fallback faces),
   LCP image preload with `fetchpriority=high`, explicit `width`/`height` on every image, `loading=lazy`
   below the fold, native ES modules with content-hashed names and an inline import map (only modules the
   browser runs), data modules (`/data/catalog.js`, `/data/site.<locale>.js`) prefetched at idle, a service
-  worker that precaches every page (versioned cache, stale-while-revalidate) and the hashed JS, data and fonts
-  (one unversioned cache-first cache, so a deploy fetches only what changed and prunes the rest; media is cached
-  on first use; `/api/` bypasses it), hover prefetch, and immutable cache headers (`_headers`, honoured by
-  Cloudflare Pages; GitHub Pages ignores it).
+  worker (registered as `sw.js?locale=<locale>`, plus `&save-data` under Save-Data) that precaches the hashed JS,
+  CSS, data and fonts (one unversioned cache-first cache, so a deploy fetches only what changed and prunes the rest;
+  media is cached on first use; `/api/` bypasses it) and, unless Save-Data, the visitor's locale's home, shop, cart,
+  checkout and 404 (offline fallback); every other page is cached on visit. Pages live in a cache named after the
+  hashed asset set and are served stale-while-revalidate (revalidated with `cache: 'no-cache'`, stored without query
+  string): a deploy that changes any hashed asset drops it, because a stale page would reference pruned assets.
+  The router prefetches on hover, focus or touch, modulepreloads the next page's modules, keeps the last 10
+  prefetched pages, and on touch screens (not on Save-Data or 2G) prefetches the visible menu-bar links at idle.
+  Immutable cache headers (`_headers`, honoured by Cloudflare Pages; GitHub Pages ignores it).
 
 ## Layout
 
@@ -110,8 +118,9 @@ browser:  HTML paints → app.js upgrades <fw-*> elements on demand → router t
 model.json         THE product model (JSON Schema): the shape build/products.mjs maps every Odoo product to and validates
 docker-compose.odoo.yml  local Odoo 20 + Postgres on http://localhost:8069
 content/
-  site.json        locales, routes (localised slugs), UI strings, page copy, and the projects (`projects`: id = URL slug,
-                   story in three steps, images[0] is the cover; one page per project under /{locale}/projecten|projects/{id}/)
+  site.json        locales, routes (localised slugs), UI strings, page copy, the FAQ (`faq`: contact page + FAQPage
+                   structured data, numbers filled from catalog.json) and the projects (`projects`: id = stable key, `slug` per
+                   locale, story in three steps, images[0] is the cover; one page per project under /{locale}/projecten|projects/{slug}/)
   catalog.json     custom-size pricing, delivery, collections (products are referenced by id)
   media/           site images, referenced by URI (/media/…) from site.json
   schema/          JSON Schemas for site.json and catalog.json: editor hints ($schema in each JSON) and enforced by the
@@ -121,10 +130,11 @@ src/
                      .button (--primary --outline --paper --small --icon)  .link  .eyebrow  .figure (prices)
                      .product-name  .marker (accent underline for aria-pressed/aria-current)  .media (image frame)
                      .swatch  .stepper  .popover + .popover-trigger  .hit (44px touch area on coarse pointers)
-                     .visually-hidden (+ --mobile)
+                     .rail (sideways scroller, hidden scrollbar)  .signature + __mark (founder signature)  .visually-hidden
   js/              shared modules. Isomorphic ones (build + browser) have no DOM/Node APIs.
     bem.js         isomorphic: attribute helper for class/id/data-component (see Naming)
-    i18n.js        isomorphic: t(), money(), url() for a locale
+    i18n.js        isomorphic: t(), html() (escaped copy with markup filled into its placeholders), money(), url() for a locale
+    fragments.js   isomorphic: markup shared by several blocks (breadcrumb, signature, contact links, footer-link href)
     catalog.js     isomorphic: pricing, cart line keys, option labels
     schema.js      isomorphic: JSON Schema validator (the subset content/schema uses), run by the build
     odoo.js        isomorphic: Odoo JSON-2 client and the Odoo names the site relies on (build and functions)
@@ -136,15 +146,17 @@ src/
     <block>.template.js   render(data, ctx) → HTML string (isomorphic)
     <block>.css           block-specific CSS only (optional)
     <block>.js            custom element <fw-block> (optional, only if it has behaviour)
-  components/field/   shared form field (label, hint, input/select/textarea, error), nested in contact and checkout;
-                      FwElement.validates() wires its aria-invalid/aria-describedby
+  components/field/   shared form field (label, hint, input/select/textarea, error) and the required-field note, nested
+                      in contact and checkout; FwElement.validates() wires its aria-invalid/aria-describedby
+  components/address/ <fw-address>: one checkout address (shipping, billing) with Photon suggestions and the Nominatim check
   pages/<page>.js  composes blocks for a page: { route, render(ctx), meta?, current?, lcp?, customSize?, blocks?, items? }
                    (items({ catalog, site }) → one page per item id under the route: products, projects)
   layout.js        the HTML document shell
   sw.js            service-worker source (build injects version, page list and hashed asset list)
   fonts/           self-hosted woff2 (variable)
 build/
-  build.mjs        prerender, hash, import map, inline CSS, SW, _headers, root redirect
+  build.mjs        prerender, hash, import map, inline CSS, SW, _headers, root redirect, sitemap.xml, robots.txt, llms.txt
+                   (`SITE_INDEX=false`, set for the Cloudflare dev copy: robots.txt disallows all, _headers adds X-Robots-Tag noindex)
   products.mjs     reads products from Odoo, maps them to model.json and validates them (`make validate-products`)
   odoo-seed.mjs    Odoo configuration as code, safe to rerun: custom fields and views, delivery product, Mollie journal,
                    website order fields on sale.order, automation rule webhooks (ODOO_WEBHOOK_URL), and the sale tax
@@ -161,8 +173,9 @@ build/
                    come from `base.css`, copy from `site.json → ui.invoiceEmail`, one set per language, picked by the
                    customer's language in Odoo
   check.mjs        validates dist/: ids, data-component, BEM, hreflang, budgets
-  serve.mjs        dev server with rebuild-on-change; forwards /api/* to functions.mjs
-  functions.mjs    local Pages Functions runtime for `npm run dev` (port 8788, restarted by `node --watch`): routes
+  shared.mjs       what build.mjs and check.mjs share: ROOT, DIST, BASE, walk(), the inline-code pattern and cspHash()
+  serve.mjs        dev server on 127.0.0.1 with rebuild-on-change; forwards /api/* to functions.mjs
+  functions.mjs    local Pages Functions runtime for `npm run dev` (127.0.0.1:8788, restarted by `node --watch`): routes
                    `functions/` like Cloudflare, env from `.dev.vars` (Odoo is the local Docker Odoo);
                    `SHOP_EMAIL` overrides the shop's address for order and contact emails (testing)
   dom-audit.js     browser-side audit of the live DOM (paste into Playwright evaluate)
@@ -172,9 +185,10 @@ functions/
                    GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY (PKCS#8), GITHUB_REPO; without the GitHub App it only logs.
   api/order/[[path]].js  orders (Cloudflare Pages only, see Orders): POST /api/order, GET /api/order/<id>, POST
                    /api/order/webhook (Mollie), POST /api/order/nightly. Env: ODOO_*, MOLLIE_API_KEY, SHOP_EMAIL (optional),
-                   ODOO_WEBHOOK_TOKEN (nightly).
+                   ODOO_NIGHTLY_TOKEN (nightly).
   api/contact.js   Cloudflare Pages Function (not run by GitHub Pages): the contact form posts here; it saves a lead in
-                   Odoo CRM, lets Odoo email site.contact.email and 303-redirects back to #contact__status--sent or --failed (shown with :target,
+                   Odoo CRM, lets Odoo email site.contact.email and 303-redirects back to #contact__status--sent, --failed,
+                   --unverified or --invalid (shown with :target,
                    so the form works without JS; <fw-contact> posts with fetch instead and keeps the text on failure). Env: ODOO_*, TURNSTILE_SECRET_KEY, SHOP_EMAIL (optional).
 ```
 
@@ -216,8 +230,8 @@ Every block is designed and verified at three viewports. A change is not done un
 * Touch: on `(pointer: coarse)` every control has a ≥ 44 × 44px hit area: add the `.hit` primitive
   (or size it up in a coarse rule) rather than hand-rolling a pseudo-element. Nothing is reachable only by hover: hover effects are an extra,
   and the same information or action is always available without hover.
-* No horizontal page scroll at any width ≥ 320px. Rails that scroll sideways (nav, shop filter) say so
-  with `overflow-x: auto` and hidden scrollbars.
+* No horizontal page scroll at any width ≥ 320px. Rails that scroll sideways (nav, shop filter) use the `.rail`
+  primitive (`overflow-x: auto`, hidden scrollbar).
 * The `responsive-auditor` agent checks all three views with screenshots and the overflow probe.
 
 ## Content (JSON)
@@ -232,7 +246,10 @@ Every block is designed and verified at three viewports. A change is not done un
   focal point `x_fw_*_position` like "50% 60%"). The build resolves them to `{ src, width, height, position }` (size read
   from the file: WebP, JPEG, PNG; a main photo above 1600px is fetched at 1024px, another photo above 1600px fails the build).
 * Project photos are committed as `content/media/project-<id>-<n>.webp`: at most 1440px, upright (apply the camera's
-  EXIF rotation before encoding) and under the 60 KB gzip image budget.
+  EXIF rotation before encoding) and under the 60 KB gzip image budget, each with an 800px-wide variant
+  `project-<id>-<n>-800w.webp` (`cwebp -q 75 -m 6 -sharp_yuv -resize 800 0`). The build finds any `<file>-<width>w.<ext>`
+  next to a media image and emits `srcset` (and `imagesrcset` on the LCP preload); the template passes `sizes`.
+  Byte-identical media files ship once.
 * Other images (`site.json`): `{ "src": "/media/<file>", "position": "50% 60%" }`; the build reads `width`/`height`
   from the file and content-hashes it. An absolute `https` URI is used as is and needs `width`/`height` in the JSON.
 * `content/site.json` and `content/catalog.json` stay in canonical form (`JSON.stringify(…, null, 2)` + newline);

@@ -32,8 +32,14 @@ export function createValidator(root) {
     }
     const passes = (alt) => validate(alt, v, path).length === 0;
     if (s.anyOf && !s.anyOf.some(passes)) fail('matches none of the allowed shapes');
-    if (s.oneOf && s.oneOf.filter(passes).length !== 1) fail('must match exactly one allowed shape');
+    if (s.oneOf) checkOneOf(s.oneOf, v, path, fail);
     if (s.not && passes(s.not)) fail('matches a shape that is not allowed');
+  }
+
+  function checkOneOf(shapes, v, path, fail) {
+    const results = shapes.map((shape) => ({ title: resolve(shape).title ?? 'shape', errors: validate(shape, v, path) }));
+    if (results.filter((r) => !r.errors.length).length === 1) return;
+    fail(`must be exactly one of: ${results.map((r) => `${r.title} (${r.errors[0] ?? 'matches'})`).join(', ')}`);
   }
 
   function validate(schema, v, path = '') {

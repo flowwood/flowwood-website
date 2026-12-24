@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { BASE, DIST, INLINE_CODE, ROOT, cspHash, walk } from './shared.mjs';
 
 import { createI18n, LOCALE_STORAGE_KEY } from '../src/js/i18n.js';
+import { bem, esc } from '../src/js/bem.js';
 import { createCatalog } from '../src/js/catalog.js';
 import { createValidator } from '../src/js/schema.js';
 import { layout } from '../src/layout.js';
 import { MAX_IMAGE_EDGE, PRODUCT_MEDIA, imageSize, readProducts } from './products.mjs';
+import { tokensOf } from './odoo-documents.mjs';
 import home from '../src/pages/home.js';
 import shop from '../src/pages/shop.js';
 import about from '../src/pages/about.js';
@@ -21,22 +23,26 @@ import notFound from '../src/pages/not-found.js';
 import product from '../src/pages/product.js';
 import { terms, privacy } from '../src/pages/legal.js';
 import { projects, project } from '../src/pages/projects.js';
+import { availability } from '../src/components/product/product.template.js';
+import { faqItems } from '../src/components/faq/faq.template.js';
+import { isKnown } from '../src/components/footer/footer.template.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
-const DIST = process.env.DIST || join(ROOT, 'dist');
-const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
 const PAGES = [home, shop, projects, about, cart, contact, checkout, order, terms, privacy, product, project];
 const PRERENDER_ONLY_PRODUCT_FIELDS = ['materials', 'care', 'availability', 'related', 'heroImage'];
 const MEDIA = join(ROOT, 'content/media');
 const PRODUCT_MEDIA_URL = '/media/products/';
 const PRELOADED_FONTS = ['/fonts/jost.woff2', '/fonts/ibm-plex-sans.woff2'];
-const IMMUTABLE_PATHS = ['/js/*', '/components/*', '/data/*', '/fonts/*', '/media/*'];
+const IMMUTABLE_PATHS = ['/js/*', '/components/*', '/fonts/*', '/media/*'];
+const INDEXABLE = process.env.SITE_INDEX !== 'false';
+const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Claude-SearchBot', 'Google-Extended', 'Applebot-Extended'];
+const LLMS_LOCALE = 'en';
+const LAZY_CSS_BLOCKS = ['custom-size'];
+const PRECACHED_ROUTES = ['home', 'shop', 'cart', 'checkout'];
+const MEDIA_VARIANT = /-(\d+)w(\.[a-z0-9]+)$/;
 const posix = (p) => p.split(sep).join('/');
 const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
 const hashed = (url, h) => url.replace(/(\.[a-z0-9]+)$/i, `.${h}$1`);
-
-const walk = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 
 const readJson = async (p) => JSON.parse(await readFile(join(ROOT, p), 'utf8'));
 
@@ -68,9 +74,13 @@ function withResolvedImages(catalog) {
   return { ...catalog, products: catalog.products.map(resolveProduct) };
 }
 
+const catalogData = withResolvedImages({ ...catalogSource, products: odoo.products });
+
 const hashedUrlOf = new Map();
 const browserSourceOf = new Map();
 const pageUrls = [];
+const sitemapEntries = [];
+const precachedPages = {};
 const report = [];
 
 function validateLocales(node, path) {
@@ -97,6 +107,7 @@ function validateContent() {
   validateLocales(site.ui, 'site.ui');
   validateLocales(site.meta, 'site.meta');
   validateLocales(site.projects, 'site.projects');
+  validateLocales(site.faq, 'site.faq');
   validateLocales(catalogData.products, 'catalog.products');
   validateLocales(catalogData.collections, 'catalog.collections');
   for (const page of PAGES) for (const l of LOCALES) if (site.routes[page.route]?.[l] == null) throw new Error(`content: route ${page.route} has no ${l} slug`);
@@ -132,20 +143,35 @@ async function mediaSize(src) {
   return size;
 }
 
-async function measureMedia(images) {
+const variantsOf = (src, files) => files.filter((u) => u.replace(MEDIA_VARIANT, '$2') === src && MEDIA_VARIANT.test(u));
+
+async function measureMedia(images, files) {
   const sizes = new Map();
-  for (const src of new Set(images.map((i) => i.src))) sizes.set(src, await mediaSize(src));
+  for (const src of new Set(images.map((i) => i.src))) {
+    const variants = [];
+    for (const v of variantsOf(src, files)) variants.push({ src: v, width: (await mediaSize(v)).width });
+    sizes.set(src, { ...(await mediaSize(src)), ...(variants.length && { variants: variants.sort((a, b) => a.width - b.width) }) });
+  }
   for (const image of images) Object.assign(image, sizes.get(image.src));
-  return [...sizes.keys()];
+  return [...sizes].flatMap(([src, size]) => [src, ...(size.variants || []).map((v) => v.src)]);
 }
 
-const catalogData = withResolvedImages({ ...catalogSource, products: odoo.products });
+async function emitMedia(sources) {
+  const urlOfContent = new Map();
+  for (const src of sources) {
+    const bytes = await readFile(mediaFile(src));
+    const h = hash(bytes);
+    if (urlOfContent.has(h)) hashedUrlOf.set(src, urlOfContent.get(h));
+    else urlOfContent.set(h, atBase(await writeHashed(src, bytes)));
+  }
+}
 
 async function hashStaticAssets() {
   for (const f of await walk(join(SRC, 'fonts'))) await emit(f, `/fonts/${posix(relative(join(SRC, 'fonts'), f))}`);
-  const used = await measureMedia(mediaImages([site, catalogData]));
-  for (const src of used) await emit(mediaFile(src), src);
-  const unused = (await walk(MEDIA)).map((f) => `/media/${posix(relative(MEDIA, f))}`).filter((u) => !used.includes(u));
+  const files = (await walk(MEDIA)).map((f) => `/media/${posix(relative(MEDIA, f))}`);
+  const used = await measureMedia(mediaImages([catalogData, site]), files);
+  await emitMedia(used);
+  const unused = files.filter((u) => !used.includes(u));
   if (unused.length) console.warn(`unused media (not shipped): ${unused.join(', ')}`);
 }
 
@@ -169,7 +195,7 @@ const withoutPrerenderOnlyFields = (p) => Object.fromEntries(Object.entries(p).f
 
 const emitModule = (publicUrl, value) => writeHashed(publicUrl, `export default ${JSON.stringify(value)};\n`);
 
-async function emitDataModules() {
+async function emitDataModules(content, catalogContent) {
   const browserCatalog = { ...catalogContent, products: catalogContent.products.map(withoutPrerenderOnlyFields) };
   await emitModule('/data/catalog.js', browserCatalog);
   await writeFile(join(DIST, 'data/catalog.json'), JSON.stringify(browserCatalog));
@@ -220,9 +246,19 @@ async function blockCss(block) {
 
 const blocksIn = (html, page) => [...new Set([...html.matchAll(/data-component="([a-z0-9-]+)"/g)].map((m) => m[1]).concat(page.blocks || []))].sort();
 
+async function emitLazyCss() {
+  for (const b of LAZY_CSS_BLOCKS) await writeHashed(`/components/${b}/${b}.css`, await blockCss(b));
+}
+
+const withLazyStyles = (html) =>
+  LAZY_CSS_BLOCKS.reduce(
+    (out, b) => out.replace(new RegExp(`<[a-z][a-z0-9-]*\\s[^>]*data-component="${b}"`), (tag) => `<link rel="stylesheet" href="${hashedUrlOf.get(`/components/${b}/${b}.css`)}" ${bem(b)('stylesheet')}>${tag}`),
+    html,
+  );
+
 async function inlineStyles(blocks) {
   const styles = [];
-  for (const b of ['base', ...blocks]) {
+  for (const b of ['base', ...blocks.filter((b) => !LAZY_CSS_BLOCKS.includes(b))]) {
     const css = await blockCss(b);
     if (css) styles.push(`<style data-block="${b}">${css}</style>`);
   }
@@ -234,7 +270,7 @@ const usesPageData = (scripts) => importClosure(scripts).some((u) => /\bpage\(\)
 const idleDataModules = (scripts, locale) => (usesPageData(scripts) ? ['/data/catalog.js', `/data/site.${locale}.js`] : []);
 const fontPreloads = () => PRELOADED_FONTS.map((f) => `<link rel="preload" href="${hashedUrlOf.get(f)}" as="font" type="font/woff2" crossorigin>`).join('');
 
-async function headFor(html, page, locale) {
+async function headFor(html, page, locale, importMap) {
   const blocks = blocksIn(html, page);
   const scripts = upgradedElementScripts(html, blocks);
   return [
@@ -246,61 +282,138 @@ async function headFor(html, page, locale) {
   ].join('');
 }
 
-async function renderPage(page, locale, outFile, { path, item = '', alternates = true } = {}) {
+async function renderPage({ content, catalog, token, importMap }, page, locale, outFile, { path, item = '', slug = item } = {}) {
   const i18n = createI18n(content, locale);
-  const ctx = { site: content, catalog, i18n, locale, route: page.route, item, current: page.current ?? page.route };
-  const shell = layout(ctx, page);
+  const ctx = { site: content, catalog, i18n, locale, token, route: page.route, item, slug, current: page.current ?? page.route };
+  const shell = withLazyStyles(layout(ctx, page));
   const html = minifyHtml(
     shell
-      .replace('<!--head-->', await headFor(shell, page, locale))
+      .replace('<!--head-->', await headFor(shell, page, locale, importMap))
       .replace('<!--fonts-->', fontPreloads())
-      .replace(/ data-path="[^"]*"/, ` data-path="${path}"`)
-      .replace(/<link rel="alternate"[^>]*>/g, alternates ? '$&' : ''),
+      .replace(/ data-path="[^"]*"/, ` data-path="${path}"`),
   );
   await mkdir(dirname(join(DIST, outFile)), { recursive: true });
   await writeFile(join(DIST, outFile), html);
   report.push([outFile, html.length, gzipSync(html).length]);
 }
 
-async function renderAllPages() {
+async function renderAllPages(build) {
+  const { content, catalog } = build;
   for (const locale of LOCALES) {
     const i18n = createI18n(content, locale);
     for (const page of PAGES) {
-      const items = page.items ? page.items({ catalog, site: content }).map((p) => p.id) : [''];
-      for (const item of items) {
-        const url = i18n.url(page.route, locale, item);
+      const items = page.items ? page.items({ catalog, site: content }).map((p) => ({ item: p.id, slug: p.slug ?? p.id })) : [{ item: '' }];
+      for (const { item, slug } of items) {
+        const url = i18n.url(page.route, locale, slug);
         pageUrls.push(url);
-        await renderPage(page, locale, `${withoutBase(url)}index.html`, { path: url, item });
+        if (page.index !== false) sitemapEntries.push({ url, alternates: i18n.alternates(page.route, slug) });
+        if (!item && PRECACHED_ROUTES.includes(page.route)) (precachedPages[locale] ||= []).push(url);
+        await renderPage(build, page, locale, `${withoutBase(url)}index.html`, { path: url, item, slug });
       }
     }
-    await renderPage(notFound, locale, `/${locale}/404.html`, { path: atBase(`/${locale}/404`), alternates: false });
+    await renderPage(build, notFound, locale, `/${locale}/404.html`, { path: atBase(`/${locale}/404`) });
+    precachedPages[locale].push(atBase(`/${locale}/404.html`));
   }
   await cp(join(DIST, `${site.defaultLocale}/404.html`), join(DIST, '404.html'));
 }
 
 async function writeRootRedirect() {
   const pattern = LOCALES.join('|');
+  const home = site.meta.home;
+  const localeLink = (l) => `<li><a href="${atBase(`/${l}/`)}" hreflang="${site.locales[l].lang}" lang="${site.locales[l].lang}">${esc(site.locales[l].label)}</a></li>`;
   await writeFile(
     join(DIST, 'index.html'),
-    `<!doctype html><html lang="${site.locales[site.defaultLocale].lang}"><head><meta charset="utf-8"><title>${site.name}</title><meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<!doctype html><html lang="${site.locales[site.defaultLocale].lang}"><head><meta charset="utf-8"><title>${esc(home.title[site.defaultLocale])}</title><meta name="viewport" content="width=device-width,initial-scale=1">` +
+      `<meta name="description" content="${esc(home.description[site.defaultLocale])}">` +
       LOCALES.map((l) => `<link rel="alternate" hreflang="${site.locales[l].lang}" href="${ORIGIN}${atBase(`/${l}/`)}">`).join('') +
+      `<link rel="alternate" hreflang="x-default" href="${ORIGIN}${atBase(`/${site.defaultLocale}/`)}">` +
       `<script>var l;try{l=localStorage.getItem(${JSON.stringify(LOCALE_STORAGE_KEY)})}catch(e){}if(!/^(${pattern})$/.test(l||''))l='${site.defaultLocale}';location.replace(${JSON.stringify(atBase('/'))}+l+'/')</script>` +
-      `<noscript><meta http-equiv="refresh" content="0;url=${atBase(`/${site.defaultLocale}/`)}"></noscript></head><body></body></html>`,
+      `<noscript><meta http-equiv="refresh" content="0;url=${atBase(`/${site.defaultLocale}/`)}"></noscript></head>` +
+      `<body><h1>${esc(site.name)}</h1><p>${esc(home.description[site.defaultLocale])}</p><ul>${LOCALES.map(localeLink).join('')}</ul></body></html>`,
   );
+}
+
+async function writeSitemap() {
+  const link = (a) => `<xhtml:link rel="alternate" hreflang="${esc(a.lang)}" href="${esc(ORIGIN + a.href)}"/>`;
+  const entry = ({ url, alternates }) => {
+    const xDefault = alternates.find((a) => a.locale === site.defaultLocale);
+    return `<url><loc>${esc(ORIGIN + url)}</loc>${alternates.map(link).join('')}${link({ lang: 'x-default', href: xDefault.href })}</url>`;
+  };
+  await writeFile(
+    join(DIST, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${sitemapEntries.map(entry).join('\n')}\n</urlset>\n`,
+  );
+}
+
+function privatePaths(content) {
+  const routes = PAGES.filter((p) => p.index === false).map((p) => p.route);
+  const pages = routes.flatMap((route) => LOCALES.map((l) => createI18n(content, l).url(route, l)));
+  return [atBase('/api/'), ...new Set(pages)];
+}
+
+async function writeRobots(content) {
+  const rules = INDEXABLE ? ['Allow: /', ...privatePaths(content).map((p) => `Disallow: ${p}`)] : ['Disallow: /'];
+  const sitemap = INDEXABLE ? ['', `Sitemap: ${ORIGIN}${atBase('/sitemap.xml')}`] : [];
+  const agents = INDEXABLE ? ['*', ...AI_CRAWLERS] : ['*'];
+  await writeFile(join(DIST, 'robots.txt'), [...agents.map((a) => `User-agent: ${a}`), ...rules, ...sitemap, ''].join('\n'));
+}
+
+function llmsProduct(ctx, p) {
+  const { catalog, i18n } = ctx;
+  const sizes = catalog.isSized(p)
+    ? `Heights: ${p.sizing.heights.map((height) => `${height} cm ${i18n.money(catalog.price(catalog.defaults(p, { height })))}`).join(', ')}; also made to measure`
+    : `Size: ${i18n.loc(p.dimensions)}; ${i18n.money(p.pricing.fixed)}`;
+  const finishes = p.finishes.map((f) => i18n.loc(f.name)).join(', ');
+  const nl = createI18n(ctx.site, site.defaultLocale).url('shop', site.defaultLocale, p.id);
+  return `- [${p.name}](${ORIGIN}${i18n.url('shop', LLMS_LOCALE, p.id)}) (Dutch: ${ORIGIN}${nl}): ${i18n.loc(p.summary)}. Finishes: ${finishes}. ${sizes}. ${availability(ctx, p)}.`;
+}
+
+async function writeLlmsTxt({ content, catalog }) {
+  const i18n = createI18n(content, LLMS_LOCALE);
+  const ctx = { site: content, catalog, i18n, locale: LLMS_LOCALE };
+  const url = (route, l = LLMS_LOCALE, item) => `${ORIGIN}${createI18n(content, l).url(route, l, item)}`;
+  const { contact } = content;
+  const lines = [
+    `# ${site.name}`,
+    '',
+    `> ${i18n.loc(site.meta.home.description)}`,
+    '',
+    i18n.t('brand.body')[0],
+    '',
+    '## Contact',
+    `- Email: ${contact.email}`,
+    `- Phone: ${contact.phone}`,
+    ...(isKnown(contact.address) ? [`- Address: ${contact.address}`] : []),
+    `- Contact page: ${url('contact')} (Dutch: ${url('contact', site.defaultLocale)})`,
+    '',
+    '## Products',
+    ...catalog.data.products.map((p) => llmsProduct(ctx, p)),
+    '',
+    '## Custom sizes, delivery and returns',
+    ...faqItems(ctx).map((q) => `- ${q.question} ${q.answer}`),
+    `- Full terms: ${url('terms')}`,
+    '',
+    '## Projects',
+    ...content.projects.map((p) => `- [${i18n.loc(p.title)}](${url('projects', LLMS_LOCALE, p.slug ?? p.id)}): ${i18n.loc(p.summary)}`),
+    '',
+    '## Languages',
+    ...LOCALES.map((l) => `- ${site.locales[l].label}: ${url('home', l)}`),
+    '',
+  ];
+  await writeFile(join(DIST, 'llms.txt'), lines.join('\n'));
 }
 
 async function writeServiceWorker() {
   const source = await readFile(join(SRC, 'sw.js'), 'utf8');
-  const assets = [...hashedUrlOf.values()];
-  const swVersion = hash(JSON.stringify([pageUrls, assets]) + source);
+  const assets = [...new Set(hashedUrlOf.values())];
+  const swVersion = hash(JSON.stringify(assets));
   await writeFile(
     join(DIST, 'sw.js'),
-    source.replace("'__VERSION__'", JSON.stringify(swVersion)).replace("'__PAGES__'", JSON.stringify(pageUrls)).replace("'__ASSETS__'", JSON.stringify(assets)),
+    source.replace("'__VERSION__'", JSON.stringify(swVersion)).replace("'__PAGES__'", JSON.stringify(precachedPages)).replace("'__ASSETS__'", JSON.stringify(assets)),
   );
   return swVersion;
 }
 
-const INLINE_CODE = /<(script|style)\b(?![^>]*\s(?:src=|type="application\/ld\+json"))[^>]*>([\s\S]*?)<\/\1>/g;
 const TURNSTILE = 'https://challenges.cloudflare.com';
 const ADDRESS_LOOKUPS = 'https://nominatim.openstreetmap.org https://photon.komoot.io';
 const UNUSED_FEATURES = ['accelerometer', 'bluetooth', 'camera', 'display-capture', 'geolocation', 'gyroscope', 'hid', 'magnetometer', 'microphone', 'midi', 'payment', 'serial', 'usb'];
@@ -329,6 +442,8 @@ async function publicCsp() {
   ].join('; ');
 }
 
+const hashedDataModules = () => [...hashedUrlOf.values()].filter((u) => withoutBase(u).startsWith('/data/')).map(withoutBase);
+
 async function writeHeaders() {
   const immutable = '  Cache-Control: public, max-age=31536000, immutable';
   await writeFile(
@@ -341,7 +456,8 @@ async function writeHeaders() {
       '  Cross-Origin-Opener-Policy: same-origin',
       '  X-Content-Type-Options: nosniff',
       '  Referrer-Policy: strict-origin-when-cross-origin',
-      ...IMMUTABLE_PATHS.flatMap((p) => [p, immutable]),
+      ...(INDEXABLE ? [] : ['  X-Robots-Tag: noindex']),
+      ...[...IMMUTABLE_PATHS, ...hashedDataModules()].flatMap((p) => [p, immutable]),
       '/sw.js',
       '  Cache-Control: no-cache',
       '',
@@ -349,28 +465,35 @@ async function writeHeaders() {
   );
 }
 
-const cspHash = (text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
-
-function printReport() {
+function printReport(version) {
   const pad = (s, n) => String(s).padStart(n);
   console.log('page'.padEnd(34), pad('bytes', 8), pad('gzip', 7));
   for (const [f, b, g] of report) console.log(f.padEnd(34), pad(b, 8), pad(g, 7));
   console.log(`\n${pageUrls.length} pages, ${hashedUrlOf.size} hashed assets, sw ${version}`);
 }
 
-await validateSchemas();
-validateContent();
-await rm(DIST, { recursive: true, force: true });
-await mkdir(DIST, { recursive: true });
-await hashStaticAssets();
-const content = { ...withHashedMedia(site), origin: ORIGIN, basePath: BASE };
-const catalogContent = withHashedMedia(catalogData);
-await emitDataModules();
-await hashBrowserJs();
-const importMap = JSON.stringify({ imports: Object.fromEntries([...hashedUrlOf].filter(([u]) => u.endsWith('.js')).map(([u, url]) => [atBase(u), url])) });
-const catalog = createCatalog(catalogContent);
-await renderAllPages();
-await writeRootRedirect();
-const version = await writeServiceWorker();
-await writeHeaders();
-printReport();
+const importMapOf = () => JSON.stringify({ imports: Object.fromEntries([...hashedUrlOf].filter(([u]) => u.endsWith('.js')).map(([u, url]) => [atBase(u), url])) });
+
+async function main() {
+  await validateSchemas();
+  validateContent();
+  await rm(DIST, { recursive: true, force: true });
+  await mkdir(DIST, { recursive: true });
+  await hashStaticAssets();
+  await emitLazyCss();
+  const content = { ...withHashedMedia(site), origin: ORIGIN, basePath: BASE };
+  const catalogContent = withHashedMedia(catalogData);
+  await emitDataModules(content, catalogContent);
+  await hashBrowserJs();
+  const build = { content, catalog: createCatalog(catalogContent), token: await tokensOf(ROOT), importMap: importMapOf() };
+  await renderAllPages(build);
+  await writeRootRedirect();
+  await writeSitemap();
+  await writeRobots(content);
+  await writeLlmsTxt(build);
+  const version = await writeServiceWorker();
+  await writeHeaders();
+  printReport(version);
+}
+
+await main();

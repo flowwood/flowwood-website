@@ -1,12 +1,13 @@
 import { bem, esc } from '../../js/bem.js';
-import { field } from '../field/field.template.js';
+import { contactHrefs, signature } from '../../js/fragments.js';
+import { field, requiredNote } from '../field/field.template.js';
 
 export function contact(ctx) {
   const { site, i18n } = ctx;
   const b = bem('contact');
   const t = (k) => esc(i18n.t(`contact.${k}`));
   const { phone, email } = site.contact;
-  const signature = site.home.signature;
+  const href = contactHrefs(site.contact);
 
   const channel = (key, href, value) => `<li ${b('channel', { key })}>
       <a ${b('channel-link', { key })} href="${esc(href)}">
@@ -27,21 +28,26 @@ export function contact(ctx) {
       <p ${b('lead')}>${t('intro')}</p>
     </div>
     <ul ${b('channels')}>
-      ${channel('phone', `tel:${phone.replace(/\s/g, '')}`, phone)}
-      ${channel('email', `mailto:${email}`, email)}
+      ${channel('phone', href.phone, phone)}
+      ${channel('email', href.email, email)}
     </ul>
-    <figure ${b('signature')}>
-      <div ${b('signature-mark')} role="img" aria-label="${esc(i18n.t('brand.signature'))}" style="--signature:url('${esc(signature.src)}');aspect-ratio:${signature.width} / ${signature.height}"></div>
-      <figcaption ${b('founder')}>${esc(i18n.t('brand.founder'))}</figcaption>
-    </figure>
+    ${signature(b, i18n, site)}
   </div>
   <form ${b('form')} method="post" action="${site.basePath}/api/contact">
     <div ${b('form-head')}>
       <h2 ${b('form-title')}>${t('formTitle')}</h2>
-      <p ${b('required-note')}><span ${b('required')} aria-hidden="true">*</span> ${esc(i18n.t('field.requiredNote'))}</p>
+      ${requiredNote(ctx, 'contact')}
     </div>
     ${field(ctx, { form: 'contact', name: 'name', label: i18n.t('field.name'), error: i18n.t('field.nameError'), autocomplete: 'name', attrs: ' autocapitalize="words"' })}
-    ${field(ctx, { form: 'contact', name: 'email', label: i18n.t('field.email'), error: i18n.t('field.emailError'), type: 'email', autocomplete: 'email', attrs: ' spellcheck="false" autocapitalize="off"' })}
+    ${field(ctx, {
+      form: 'contact',
+      name: 'email',
+      label: i18n.t('field.email'),
+      error: i18n.t('field.emailError'),
+      type: 'email',
+      autocomplete: 'email',
+      attrs: ' spellcheck="false" autocapitalize="off"',
+    })}
     ${field(ctx, { form: 'contact', name: 'phone', label: i18n.t('field.phone'), hint: i18n.t('contact.phoneHint'), type: 'tel', autocomplete: 'tel', optional: true })}
     ${field(ctx, { form: 'contact', name: 'message', label: i18n.t('contact.message'), hint: i18n.t('contact.messageHint'), error: i18n.t('contact.messageError'), type: 'textarea' })}
     <div ${b('honeypot', { cls: 'visually-hidden' })} aria-hidden="true">
@@ -54,8 +60,10 @@ export function contact(ctx) {
     ${status('sent', t('sent'))}
     ${status('failed', `${t('failed')} ${mailto('failed')}`)}
     ${status('unverified', `${t('unverified')} ${mailto('unverified')}`)}
+    ${status('invalid', t('invalid'))}
     <div ${b('actions')}>
-      <button ${b('submit', { cls: 'button button--primary' })} type="submit"><span ${b('submit-label')}>${t('submit')}</span> <span ${b('submit-icon', { cls: 'button__icon button__icon--accent' })} aria-hidden="true">→</span></button>
+      <button ${b('submit', { cls: 'button button--primary' })} type="submit"><span ${b('submit-label')}>${t('submit')}</span> <span
+        ${b('submit-icon', { cls: 'button__icon button__icon--accent' })} aria-hidden="true">→</span></button>
       <p ${b('privacy')}>${t('privacy')}</p>
     </div>
   </form>

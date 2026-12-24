@@ -52,7 +52,7 @@ export function legal(ctx, route) {
   <header ${b('head')}>
     <p ${b('eyebrow', { cls: 'eyebrow' })}>${esc(site.name)}</p>
     <h1 ${b('title')}>${esc(i18n.text(doc.title))}</h1>
-    <p ${b('updated')}>${esc(i18n.t('legal.updated')).replace('{date}', `<time ${b('date')} datetime="${esc(doc.updated)}">${esc(longDate(site.locales[locale].lang, doc.updated))}</time>`)}</p>
+    <p ${b('updated')}>${i18n.html('legal.updated', { date: `<time ${b('date')} datetime="${esc(doc.updated)}">${esc(longDate(site.locales[locale].lang, doc.updated))}</time>` })}</p>
   </header>
   <nav ${b('contents')} aria-labelledby="${b.id('contents-title')}">
     <h2 ${b('contents-title', { cls: 'eyebrow' })}>${esc(i18n.t('legal.contents'))}</h2>

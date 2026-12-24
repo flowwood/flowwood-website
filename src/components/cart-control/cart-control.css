@@ -7,6 +7,7 @@
 .cart-control__add .button__icon { font-size: 16px; line-height: 0; }
 .cart-control--detail .cart-control__add { font-size: 13px; }
 .cart-control--addable .cart-control__stepper { align-items: center; gap: 2px; }
+.cart-control--compact .cart-control__stepper { gap: 0; }
 .cart-control__in-cart {
   margin-right: 8px; padding-bottom: 3px; border-bottom: 2px solid var(--c-accent);
   font-size: 12px; font-weight: 500; letter-spacing: var(--tracking-caps); text-transform: uppercase; white-space: nowrap;

@@ -12,8 +12,10 @@ function views(ctx, b) {
       ${Object.entries(VIEW_ICONS)
         .map(
           ([view, d], i) => `<label ${b('view', { key: view, cls: 'hit' })} title="${esc(i18n.t(`shop.${view}`))}">
-        <input ${b('input', { key: view, mods: { [view]: true }, cls: 'visually-hidden' })} type="radio" name="shop-view" value="${view}" aria-label="${esc(i18n.t(`shop.${view}`))}"${i === 0 ? ' checked' : ''}>
-        <svg ${b('icon', { key: view })} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path ${b('icon-path', { key: view })} d="${d}"></path></svg>
+        <input ${b('input', { key: view, mods: { [view]: true }, cls: 'visually-hidden' })} type="radio" name="shop-view" value="${view}"
+          aria-label="${esc(i18n.t(`shop.${view}`))}"${i === 0 ? ' checked' : ''}>
+        <svg ${b('icon', { key: view })} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path
+           ${b('icon-path', { key: view })} d="${d}"></path></svg>
       </label>`,
         )
         .join('')}
@@ -29,10 +31,11 @@ export function shop(ctx) {
   <h1 ${b('title', { cls: 'visually-hidden' })}>${esc(i18n.t('shop.title'))}</h1>
   <div ${b('bar')}>
     <nav ${b('contents')} aria-label="${esc(i18n.t('shop.filter'))}">
-      <ol ${b('list')}>
+      <ol ${b('list', { cls: 'rail' })}>
         ${cols
           .map(
-            (c, i) => `<li ${b('entry', { key: c.id })}><a ${b('link', { key: c.id, cls: 'hit' })} href="#${bem('collection', c.id).id()}"${i === 0 ? ' aria-current="location"' : ''}>${esc(i18n.loc(c.name))}</a></li>`,
+            (c, i) => `<li ${b('entry', { key: c.id })}><a ${b('link', { key: c.id, cls: 'hit' })} href="#${bem('collection', c.id).id()}"
+              ${i === 0 ? ' aria-current="location"' : ''}>${esc(i18n.loc(c.name))}</a></li>`,
           )
           .join('')}
       </ol>

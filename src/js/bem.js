@@ -25,10 +25,16 @@ const LOADING = {
   offscreen: 'loading="lazy" fetchpriority="low"',
   lazy: 'loading="lazy"',
 };
-const loadingFor = (priority) => (priority === true ? LOADING.lcp : priority === 'low' ? LOADING.offscreen : LOADING.lazy);
+function loadingFor(priority) {
+  if (priority === true) return LOADING.lcp;
+  return priority === 'low' ? LOADING.offscreen : LOADING.lazy;
+}
 
-export function img(image, { attrs = '', alt = '', priority = false } = {}) {
+export const srcset = (image) => [...image.variants, image].map((v) => `${esc(v.src)} ${v.width}w`).join(', ');
+
+export function img(image, { attrs = '', alt = '', priority = false, sizes = '100vw', onDemand = false } = {}) {
   const load = loadingFor(priority);
   const pos = image.position ? ` style="--pos:${esc(image.position)}"` : '';
-  return `<img ${attrs} src="${esc(image.src)}" width="${image.width}" height="${image.height}" alt="${esc(alt)}" ${load} decoding="async"${pos}>`;
+  const responsive = image.variants ? ` srcset="${srcset(image)}" sizes="${esc(sizes)}"` : '';
+  return `<img ${attrs} ${onDemand ? 'data-src' : 'src'}="${esc(image.src)}"${responsive} width="${image.width}" height="${image.height}" alt="${esc(alt)}" ${load} decoding="async"${pos}>`;
 }

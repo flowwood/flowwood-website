@@ -1,14 +1,10 @@
-import { createHash } from 'node:crypto';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { gzipSync } from 'node:zlib';
+import { BASE, DIST, INLINE_CODE, ROOT, cspHash, walk } from './shared.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DIST = process.env.DIST || join(ROOT, 'dist');
-const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
 const fileOf = (url) => join(DIST, url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url);
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const LOCALE_LINK = new RegExp(`\\shref="(${escapeRegExp(BASE)}/[a-z]{2}/[^"#]*)`, 'g');
@@ -18,12 +14,13 @@ const LOCALES = Object.keys(site.locales);
 
 const GZIP_BUDGET = { html: 24_000, firstPartyJs: 30_000, font: 45_000, image: 60_000 };
 const HEADER_LINE_MAX = 2000;
-const INLINE_CODE = /<(script|style)\b(?![^>]*\s(?:src=|type="application\/ld\+json"))[^>]*>([\s\S]*?)<\/\1>/g;
+const TITLE_LENGTH = { min: 25, max: 70 };
+const DESCRIPTION_LENGTH = { min: 90, max: 180 };
+const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+const decode = (text) => text.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e]);
+const outside = (text, { min, max }) => text.length < min || text.length > max;
 const INLINE_HANDLER = /<[^>]+\s(on[a-z]+=|href="javascript:)/i;
-const cspHash = (text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 const sourcesOf = (csp, directive) => csp.match(new RegExp(`(?:^|; )${directive} ([^;]*)`))?.[1].split(' ') ?? [];
-
-const walk = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 
 const ENV_FILES = ['.dev.vars', '.cloudflare.env', '.odoo.env'].map((f) => join(ROOT, f)).filter(existsSync);
 const SECRET_NAME = /(?:KEY|TOKEN|SECRET)$/;
@@ -32,6 +29,36 @@ const envs = [process.env, ...(await Promise.all(ENV_FILES.map(async (f) => pars
 const secrets = envs.flatMap((env) => Object.entries(env)).filter(([name, value]) => SECRET_NAME.test(name) && value.length >= SECRET_MIN_LENGTH);
 
 const problems = [];
+const seenMeta = new Map();
+
+function checkIndexing(html, fail) {
+  const noindex = /<meta name="robots" content="noindex">/.test(html);
+  const alternates = [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(([, lang, href]) => ({ lang, href }));
+  const canonical = html.match(/<link rel="canonical" href="([^"]+)">/)?.[1];
+  if (noindex) {
+    if (alternates.length || canonical || /<meta property="og:/.test(html)) fail('noindex page with canonical, hreflang or Open Graph tags');
+    return false;
+  }
+  if (!canonical) fail('missing canonical');
+  if (alternates.length !== LOCALES.length + 1) fail(`expected ${LOCALES.length + 1} hreflang alternates, found ${alternates.length}`);
+  const defaultHref = alternates.find((a) => a.lang === site.locales[site.defaultLocale].lang)?.href;
+  if (alternates.find((a) => a.lang === 'x-default')?.href !== defaultHref) fail('x-default must point to the default-locale page');
+  if (!alternates.some((a) => a.href === canonical)) fail('canonical is not one of the hreflang alternates');
+  for (const tag of ['og:title', 'og:description', 'og:url', 'og:image', 'og:locale']) if (!html.includes(`<meta property="${tag}" content="`)) fail(`missing ${tag}`);
+  return true;
+}
+
+function checkSnippet(html, locale, rel, fail) {
+  const title = decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '');
+  const description = decode(html.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '');
+  if (outside(title, TITLE_LENGTH)) fail(`title is ${title.length} chars, expected ${TITLE_LENGTH.min}–${TITLE_LENGTH.max}: ${title}`);
+  if (outside(description, DESCRIPTION_LENGTH)) fail(`description is ${description.length} chars, expected ${DESCRIPTION_LENGTH.min}–${DESCRIPTION_LENGTH.max}`);
+  for (const [kind, text] of [['title', title], ['description', description]]) {
+    const key = `${locale}:${kind}:${text}`;
+    if (seenMeta.has(key)) fail(`same ${kind} as ${seenMeta.get(key)}`);
+    else seenMeta.set(key, rel);
+  }
+}
 const files = await walk(DIST);
 const pages = files.filter((f) => f.endsWith('.html') && f !== join(DIST, 'index.html'));
 
@@ -52,11 +79,7 @@ for (const file of pages) {
   if (!/<meta name="description" content="[^"]+"/.test(html)) fail('missing meta description');
   const h1 = (body.match(/<h1[\s>]/g) || []).length;
   if (h1 !== 1) fail(`expected exactly one <h1>, found ${h1}`);
-  if (!rel.endsWith('404.html')) {
-    const alternates = (html.match(/<link rel="alternate" hreflang=/g) || []).length;
-    if (alternates !== LOCALES.length + 1) fail(`expected ${LOCALES.length + 1} hreflang alternates, found ${alternates}`);
-    if (!/<link rel="canonical"/.test(html) && !/<meta name="robots" content="noindex">/.test(html)) fail('missing canonical');
-  }
+  if (checkIndexing(html, fail)) checkSnippet(html, locale, rel, fail);
   for (const m of body.matchAll(/<img\s[^>]*>/g)) if (!/\swidth="\d+"/.test(m[0]) || !/\sheight="\d+"/.test(m[0]) || !/\salt="/.test(m[0])) fail(`img without width/height/alt: ${m[0].slice(0, 120)}`);
   const gz = gzipSync(html).length;
   if (gz > GZIP_BUDGET.html) fail(`HTML ${gz} B gzip > budget ${GZIP_BUDGET.html}`);
@@ -106,13 +129,22 @@ for (const file of files.filter((f) => f.endsWith('.html'))) {
   if (INLINE_HANDLER.test(html)) problems.push(`${rel}: inline event handler or javascript: URL (blocked by the CSP)`);
 }
 
+const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8');
+for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+  const path = new URL(loc).pathname;
+  if (!existsSync(join(fileOf(path), 'index.html'))) problems.push(`sitemap.xml: ${loc} has no page`);
+}
+const robots = await readFile(join(DIST, 'robots.txt'), 'utf8');
+if (!/^User-agent: \*$/m.test(robots)) problems.push('robots.txt: no rules for every user agent');
+if (!existsSync(join(DIST, 'llms.txt'))) problems.push('llms.txt: missing');
+
 const canonicalJson = (text) => JSON.stringify(JSON.parse(text), null, 2) + '\n';
 for (const file of ['content/site.json', 'content/catalog.json'].map((f) => join(ROOT, f))) {
   const text = await readFile(file, 'utf8');
   if (text !== canonicalJson(text)) problems.push(`${file.slice(ROOT.length + 1)}: not canonical JSON (2-space JSON.stringify + newline)`);
 }
 
-const commentPattern =(file) => (file.endsWith('.css') ? /\/\*/ : /(^|\s)\/[/*]/);
+const commentPattern = (file) => (file.endsWith('.css') ? /\/\*/ : /(^|\s)\/[/*]/);
 for (const dir of ['src', 'build', 'functions']) {
   for (const file of (await walk(join(ROOT, dir))).filter((f) => /\.(m?js|css)$/.test(f))) {
     const pattern = commentPattern(file);

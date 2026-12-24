@@ -10,9 +10,11 @@ permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: >-
           curl --fail-with-body --silent --show-error --max-time 120
-          -X POST "$NIGHTLY_URL"
+          -X POST -H "Authorization: Bearer $NIGHTLY_TOKEN" "$NIGHTLY_URL"
         env:
           NIGHTLY_URL: ${{ secrets.ORDER_NIGHTLY_URL }}
+          NIGHTLY_TOKEN: ${{ secrets.ODOO_NIGHTLY_TOKEN }}

@@ -32,10 +32,12 @@ function showRevealed(entries) {
     });
 }
 
+const isBelowFold = (el) => el.getBoundingClientRect().top >= innerHeight;
+
 function holdBelowFold() {
   if (!revealer || !prefersMotion.matches) return;
-  for (const el of document.querySelectorAll('[data-reveal=""]')) {
-    if (el.getBoundingClientRect().top < innerHeight) continue;
+  const held = [...document.querySelectorAll('[data-reveal=""]')].filter(isBelowFold);
+  for (const el of held) {
     el.dataset.reveal = 'held';
     revealer.observe(el);
   }
@@ -54,5 +56,7 @@ addEventListener('route:change', () => {
 const whenIdle = window.requestIdleCallback || setTimeout;
 const isDevServer = location.hostname === 'localhost';
 if ('serviceWorker' in navigator && !isDevServer) {
-  addEventListener('load', () => whenIdle(() => navigator.serviceWorker.register(new URL('../sw.js', import.meta.url))));
+  const options = new URLSearchParams({ locale: document.documentElement.dataset.locale });
+  if (navigator.connection?.saveData) options.set('save-data', '');
+  addEventListener('load', () => whenIdle(() => navigator.serviceWorker.register(new URL(`../sw.js?${options}`, import.meta.url))));
 }

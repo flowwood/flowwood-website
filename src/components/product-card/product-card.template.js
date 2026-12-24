@@ -24,10 +24,10 @@ export function productCard(ctx, { product: p, instance, configId = instance, se
   const price = catalog.price(c);
   const name = esc(p.name);
   const href = i18n.url('shop', i18n.locale, p.id);
-  const altImage = () => (p.altImage ? img(p.altImage, { attrs: b('alt-image'), alt: i18n.t('productCard.alternateView', { name: p.name }) }) : '');
+  const altImage = () => (p.altImage ? img(p.altImage, { attrs: b('alt-image'), alt: i18n.t('productCard.alternateView', { name: p.name }), onDemand: true }) : '');
   const card = variant === 'card' || variant === 'compact';
   const choices = variant !== 'compact';
-  const media = !card ? '' : `<a ${b('media', { cls: 'media', mods: { alternate: Boolean(p.altImage) } })} href="${href}">${img(p.image, { attrs: b('image'), alt: p.name, priority })}${altImage()}</a>`;
+  const media = !card ? '' : `<a ${b('media', { cls: 'media', mods: { alternate: Boolean(p.altImage) } })} href="${href}">${img(p.image, { attrs: b('image'), alt: i18n.t('productCard.imageAlt', { name: p.name, summary: i18n.loc(p.summary) }), priority })}${altImage()}</a>`;
   const title = !card ? `<span ${b('name', { cls: 'product-name' })}>${name}</span>` : `<a ${b('name', { cls: 'product-name hit' })} href="${href}">${name}</a>`;
 
   const sizes = sized
@@ -38,7 +38,8 @@ export function productCard(ctx, { product: p, instance, configId = instance, se
        </div>`
     : `<span ${b('unit')}>${esc(i18n.t('common.oneSize'))}</span>`;
 
-  return `<fw-product-card ${b('', { mods: { [variant]: variant !== 'card' } })} data-product="${p.id}" data-config="${esc(configId)}" data-reveal>
+  const buys = variant !== 'options';
+  return `<fw-product-card ${b('', { mods: { [variant]: variant !== 'card' } })} data-product="${p.id}" data-config="${esc(configId)}" data-instance="${esc(instance)}" data-reveal>
   ${media}
   <div ${b('head')}>
     <div ${b('titles')}>
@@ -53,8 +54,19 @@ export function productCard(ctx, { product: p, instance, configId = instance, se
     ${choices ? `<div ${b('sizes')}>${sizes}</div>` : ''}
     <div ${b('buy')}>
       ${choices ? `<div ${b('swatches')} role="group" aria-label="${esc(i18n.t('productCard.finishes'))}">${sized ? swatches(i18n, b, p, c.finish, !card) : ''}</div>` : ''}
-      ${cartControl(ctx, { key: catalog.lineKey(c), name: p.name, instance, variant: card ? 'card' : 'detail', stocked: p.stocked })}
+      ${buys ? cartControl(ctx, { key: catalog.lineKey(c), name: p.name, instance, variant: card ? 'card' : 'detail', stocked: p.stocked, compact: !choices }) : ''}
     </div>
   </div>
 </fw-product-card>`;
+}
+
+export function productCardOthers({ catalog, i18n }, instance, lines) {
+  const b = bem('product-card', instance);
+  return lines
+    .map((line) => {
+      const d = describe(catalog, i18n, line.config);
+      const k = line.key;
+      return `<button ${b('other', { key: k, cls: 'popover__option' })} type="button" data-line="${esc(k)}"><span ${b('other-name', { key: k })}>${esc(d.finish)}, ${esc(d.size)}</span><span ${b('other-qty', { key: k })}>×${line.qty}</span></button>`;
+    })
+    .join('');
 }

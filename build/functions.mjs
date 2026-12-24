@@ -9,6 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FUNCTIONS = join(ROOT, 'functions');
 const DEV_VARS = join(ROOT, '.dev.vars');
 const PORT = Number(process.env.FUNCTIONS_PORT) || 8788;
+const HOST = '127.0.0.1';
 const HOP_HEADERS = ['host', 'connection', 'x-forwarded-for'];
 
 if (existsSync(DEV_VARS)) process.loadEnvFile(DEV_VARS);
@@ -68,4 +69,4 @@ createServer(async (req, res) => {
   });
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
-}).listen(PORT, () => console.log(`functions → http://localhost:${PORT}/api/ (env: .dev.vars)`));
+}).listen(PORT, HOST, () => console.log(`functions → http://localhost:${PORT}/api/ (env: .dev.vars)`));

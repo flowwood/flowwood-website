@@ -18,7 +18,8 @@
     "legal",
     "home",
     "ui",
-    "projects"
+    "projects",
+    "faq"
   ],
   "$defs": {
     "localized": {
@@ -181,7 +182,8 @@
           "label",
           "code",
           "lang",
-          "numberFormat"
+          "numberFormat",
+          "ogLocale"
         ],
         "properties": {
           "label": {
@@ -198,6 +200,11 @@
           "numberFormat": {
             "type": "string",
             "description": "Intl locale for money"
+          },
+          "ogLocale": {
+            "type": "string",
+            "description": "Open Graph locale (og:locale), language_TERRITORY",
+            "pattern": "^[a-z]{2}_[A-Z]{2}$"
           }
         },
         "additionalProperties": false
@@ -263,7 +270,8 @@
         "email",
         "legalName",
         "address",
-        "enterpriseNumber"
+        "enterpriseNumber",
+        "founder"
       ],
       "properties": {
         "phone": {
@@ -288,6 +296,19 @@
         "enterpriseNumber": {
           "type": "string",
           "description": "enterprise number without \"BE\", e.g. 0123.456.789; the VAT number is BE followed by this number"
+        },
+        "founder": {
+          "type": "string",
+          "description": "founder name, shown with the signature and in the structured data"
+        },
+        "city": {
+          "type": "string",
+          "description": "optional: where the workshop is; shown on the About page and in the structured data"
+        },
+        "founded": {
+          "type": "integer",
+          "minimum": 1900,
+          "description": "optional: year Flowwood was founded; shown on the About page and in the structured data"
         }
       },
       "additionalProperties": false,
@@ -404,6 +425,10 @@
         }
       }
     },
+    "logo": {
+      "$ref": "#/$defs/image",
+      "description": "optional: the logo (square, at least 112px) for search engines (Organization logo in the structured data)"
+    },
     "legal": {
       "type": "object",
       "description": "the terms and conditions and the privacy statement, keyed by route",
@@ -441,7 +466,26 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
-            "description": "the URL slug: /{locale}/{projects}/{id}/"
+            "description": "stable key (photos are project-<id>-<n>.webp) and the URL slug when there is no slug"
+          },
+          "slug": {
+            "type": "object",
+            "description": "optional URL slug per locale: /{locale}/{projects}/{slug}/; without it the id",
+            "required": [
+              "en",
+              "nl"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "nl": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              }
+            },
+            "additionalProperties": false
           },
           "title": {
             "$ref": "#/$defs/localized"
@@ -478,6 +522,50 @@
             "items": {
               "$ref": "#/$defs/image"
             }
+          },
+          "place": {
+            "type": "string",
+            "description": "optional: town or city of the project"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1900,
+            "description": "optional: year the project was finished"
+          },
+          "duration": {
+            "$ref": "#/$defs/localized",
+            "description": "optional: how long it took, e.g. 6 weeks"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/localized"
+            },
+            "description": "optional: main materials"
+          },
+          "scope": {
+            "$ref": "#/$defs/localized",
+            "description": "optional: what Flowwood did, e.g. design, making and fitting"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "faq": {
+      "type": "array",
+      "description": "frequently asked questions on the contact page, also emitted as FAQPage structured data. Answer placeholders, filled from catalog.json and contact: {hmin} {hmax} {wmin} {wmax} {perHeight} {perWidth} {surcharge} {roundTo} {example} {h} {w} {base} {extraHeight} {extraWidth} {price} {from} {to} {stockFrom} {stockTo} {countries} {deliveryCost} {email} {phone} {custom}",
+      "items": {
+        "type": "object",
+        "required": [
+          "question",
+          "answer"
+        ],
+        "properties": {
+          "question": {
+            "$ref": "#/$defs/localized"
+          },
+          "answer": {
+            "$ref": "#/$defs/localized"
           }
         },
         "additionalProperties": false

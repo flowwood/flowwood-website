@@ -62,11 +62,12 @@ export function createCatalog(data) {
     return p.sizing.heights.includes(height) ? { product: id, finish: finish(p, f).id, height } : null;
   }
 
-  function outerDimensions(p, { h, w }) {
+  function outerDimensions(p, { h, w }, i18n) {
     const shape = p.sizing.shape;
-    if (shape === 'square') return `${w} × ${w} × ${h} cm`;
-    if (shape === 'oval') return `${w} × ${Math.round((w * 2) / 3)} × ${h} cm`;
-    return `Ø ${w} × ${h} cm`;
+    const cm = i18n.t('common.cm');
+    if (shape === 'square') return `${w} × ${w} × ${h} ${cm}`;
+    if (shape === 'oval') return `${w} × ${Math.round((w * 2) / 3)} × ${h} ${cm}`;
+    return `Ø ${w} × ${h} ${cm}`;
   }
 
   function groups(lines) {
@@ -88,8 +89,13 @@ export const sum = (lines, f) => lines.reduce((a, l) => a + f(l), 0);
 
 export const productOfKey = (key) => key.split(':')[0];
 
-export const stockLeft = (stock, key, lines) =>
-  stock === undefined ? 0 : stock === null ? Infinity : Math.max(0, stock - sum(Object.entries(lines).filter(([k]) => productOfKey(k) === productOfKey(key)), ([, qty]) => qty));
+const inCartOf = (key, lines) => sum(Object.entries(lines).filter(([k]) => productOfKey(k) === productOfKey(key)), ([, qty]) => qty);
+
+export function stockLeft(stock, key, lines) {
+  if (stock === undefined) return 0;
+  if (stock === null) return Infinity;
+  return Math.max(0, stock - inCartOf(key, lines));
+}
 
 export function describe(catalog, i18n, c) {
   const p = catalog.product(c.product);

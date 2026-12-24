@@ -3,19 +3,20 @@ import catalogData from '../../../dist/data/catalog.json' with { type: 'json' };
 import { createCatalog, describe, sum } from '../../../src/js/catalog.js';
 import { createI18n } from '../../../src/js/i18n.js';
 import { ORDER_FIELDS } from '../../../src/js/odoo.js';
-import { sameOrigin, sameSecret } from '../../_lib/guard.js';
+import { EMAIL, bearerToken, oneLine, sameOrigin, sameSecret, severalLines } from '../../_lib/guard.js';
 import { cancelOrder, connect, emailShop, findOrder, htmlOf, invoiceOnce, orderNumber, ordersWhere, placeOrder, updateOrder } from '../../_lib/odoo-order.js';
 
 const MOLLIE = 'https://api.mollie.com/v2/payments';
+const MOLLIE_TIMEOUT_MS = 15_000;
 const MAX_LINES = 30;
 const MAX_QTY = 20;
 const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PAYMENT_ID = /^tr_\w+$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const MOLLIE_LOCALES = { nl: 'nl_BE', en: 'en_GB' };
 const CLOSED = ['failed', 'canceled', 'expired'];
 const STALE_HOURS = 24;
+const NIGHTLY_MAX_ORDERS = 10;
 
 const catalog = createCatalog(catalogData);
 const { delivery } = catalogData;
@@ -23,8 +24,6 @@ const postcodeOf = new Map(delivery.countries.map((c) => [c.code, new RegExp(`^(
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const originOf = (request) => new URL(request.url).origin;
-const oneLine = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
-const severalLines = (value) => String(value ?? '').replace(/\r\n?/g, '\n').trim();
 
 function readCustomer(details) {
   const invalid = [];
@@ -69,7 +68,11 @@ function readLines(i18n, entries) {
 }
 
 async function mollie(env, path = '', init = {}) {
-  const response = await fetch(`${MOLLIE}${path}`, { ...init, headers: { Authorization: `Bearer ${env.MOLLIE_API_KEY}`, 'Content-Type': 'application/json' } });
+  const response = await fetch(`${MOLLIE}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${env.MOLLIE_API_KEY}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(MOLLIE_TIMEOUT_MS),
+  });
   if (!response.ok) throw new Error(`Mollie ${response.status}`);
   return response.json();
 }
@@ -96,8 +99,9 @@ async function create(request, env) {
   if (!lines || invalid.length) return json({ error: 'invalid', fields: invalid }, 422);
   const odoo = connect(env);
   const id = crypto.randomUUID();
+  const deliveryCents = Math.round(delivery.price * 100);
   const totalCents = Math.round((sum(lines, (l) => l.price * l.qty) + delivery.price) * 100);
-  const { order, short } = await placeOrder(odoo, { id, locale, customer, lines, total_cents: totalCents });
+  const { order, short } = await placeOrder(odoo, { id, locale, customer, lines, total_cents: totalCents }, { deliveryCents });
   if (short.length) return json({ error: 'stock', products: short }, 409);
   const payment = await createPayment(env, { id, locale, totalCents, origin: originOf(request) }).catch((error) => console.error(error));
   if (!payment) {
@@ -164,11 +168,23 @@ async function fulfil(odoo, env, order) {
   if (failure) throw failure.reason;
 }
 
+async function unlinkedOrder(odoo, env, paymentId) {
+  const { metadata } = await mollie(env, `/${paymentId}`);
+  const order = ORDER_ID.test(metadata?.order ?? '') ? await findOrder(odoo, 'id', metadata.order) : null;
+  if (!order || order.payment) return null;
+  await updateOrder(odoo, order, { payment: paymentId });
+  return { ...order, payment: paymentId };
+}
+
+async function orderOfPayment(odoo, env, paymentId) {
+  return (await findOrder(odoo, 'payment', paymentId)) ?? unlinkedOrder(odoo, env, paymentId);
+}
+
 async function webhook(request, env) {
   const id = String((await request.formData().catch(() => new FormData())).get('id') ?? '');
   if (!PAYMENT_ID.test(id)) return new Response(null, { status: 200 });
   const odoo = connect(env);
-  const order = await findOrder(odoo, 'payment', id);
+  const order = await orderOfPayment(odoo, env, id);
   if (order) await fulfil(odoo, env, await sync(odoo, env, order));
   return new Response(null, { status: 200 });
 }
@@ -177,7 +193,10 @@ async function status(request, env, id, waitUntil) {
   const odoo = connect(env);
   const stored = await findOrder(odoo, 'id', id);
   if (!stored) return json({ error: 'not found' }, 404);
-  const order = await sync(odoo, env, stored).catch(() => stored);
+  const order = await sync(odoo, env, stored).catch((error) => {
+    console.error(error);
+    return stored;
+  });
   if (LOCAL_ORIGIN.test(originOf(request))) waitUntil(fulfil(odoo, env, order).catch((error) => console.error(error)));
   return json({ status: order.status, keys: order.status === 'paid' ? order.lines.map((l) => l.key) : [] });
 }
@@ -185,12 +204,14 @@ async function status(request, env, id, waitUntil) {
 const hoursAgo = (hours) => new Date(Date.now() - hours * 3600e3).toISOString().slice(0, 19).replace('T', ' ');
 
 async function nightly(request, env) {
-  if (!(await sameSecret(new URL(request.url).searchParams.get('token') ?? '', env.ODOO_WEBHOOK_TOKEN))) return new Response(null, { status: 403 });
+  if (!(await sameSecret(bearerToken(request), env.ODOO_NIGHTLY_TOKEN))) return new Response(null, { status: 403 });
   const odoo = connect(env);
-  const stale = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'pending'], ['create_date', '<', hoursAgo(STALE_HOURS)]]);
-  const unfinished = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'paid'], '|', [ORDER_FIELDS.done, '=', false], [ORDER_FIELDS.notified, '=', false]]);
+  const batch = { limit: NIGHTLY_MAX_ORDERS };
+  const stale = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'pending'], ['create_date', '<', hoursAgo(STALE_HOURS)]], batch);
+  const unfinished = await ordersWhere(odoo, [[ORDER_FIELDS.status, '=', 'paid'], '|', [ORDER_FIELDS.done, '=', false], [ORDER_FIELDS.notified, '=', false]], batch);
+  const orders = [...stale, ...unfinished].slice(0, NIGHTLY_MAX_ORDERS);
   const failed = [];
-  for (const order of [...stale, ...unfinished]) {
+  for (const order of orders) {
     await sync(odoo, env, order)
       .then((synced) => (synced.status === 'pending' && !synced.payment ? cancelOrder(odoo, synced, 'failed') : fulfil(odoo, env, synced)))
       .catch((error) => {
@@ -198,7 +219,7 @@ async function nightly(request, env) {
         failed.push(order.id);
       });
   }
-  return json({ checked: stale.length + unfinished.length, failed }, failed.length ? 500 : 200);
+  return json({ checked: orders.length, failed }, failed.length ? 500 : 200);
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {

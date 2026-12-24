@@ -3,22 +3,21 @@ import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { ATTRIBUTES, CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, PATIENT, createOdoo } from '../src/js/odoo.js';
+import { ATTRIBUTES, CODES, FIELDS, ODOO_LANG, ORDER_FIELDS, PATIENT, createOdoo, replaceWith } from '../src/js/odoo.js';
 import { createI18n } from '../src/js/i18n.js';
 import { esc } from '../src/js/bem.js';
 import { legalText } from '../src/components/legal/legal.template.js';
 import { MAIL_LAYOUT, REPORT_LAYOUT, documentsOf } from './odoo-documents.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { values: options } = parseArgs({ options: { env: { type: 'string', default: '.dev.vars' }, import: { type: 'string' }, stock: { type: 'string' }, terms: { type: 'boolean' } } });
+const { values: options } = parseArgs({ options: { env: { type: 'string', default: '.dev.vars' }, import: { type: 'string' }, stock: { type: 'string' }, terms: { type: 'boolean' }, texts: { type: 'boolean' } } });
 const ENV_FILE = options.env;
 const IMPORT_DIR = options.import && resolve(options.import);
 const STOCK_FILE = options.stock && resolve(options.stock);
 const readJson = async (path, root = ROOT) => JSON.parse(await readFile(join(root, path), 'utf8'));
 
 if (existsSync(join(ROOT, ENV_FILE))) process.loadEnvFile(join(ROOT, ENV_FILE));
-const odoo = createOdoo(process.env, PATIENT);
-if (!odoo) throw new Error(`odoo-seed: set ODOO_URL, ODOO_DB and ODOO_API_KEY (in ${ENV_FILE})`);
+const odoo = createOdoo(process.env, { ...PATIENT, label: 'odoo-seed', hint: ` (in ${ENV_FILE})` });
 
 const CUSTOM_FIELDS = [
   [FIELDS.online, 'boolean', 'Op de website'],
@@ -92,19 +91,17 @@ const VALUE_VIEW_ARCH = `<data>
     <field name="${FIELDS.code}" optional="show"/>
   </xpath>
 </data>`;
-const many = (ids) => [[6, 0, ids]];
-const oneOf = async (model, domain, fields = ['id']) => (await odoo.searchRead(model, domain, fields, { limit: 1 }))[0];
-const xmlId = async (module, name) => (await oneOf('ir.model.data', [['module', '=', module], ['name', '=', name]], ['res_id'])).res_id;
+const xmlId = async (module, name) => (await odoo.one('ir.model.data', [['module', '=', module], ['name', '=', name]], ['res_id'])).res_id;
 
-async function translate(model, id, values) {
-  for (const [locale, lang] of Object.entries(ODOO_LANG)) {
-    const localized = Object.fromEntries(Object.entries(values).filter(([, v]) => v).map(([field, v]) => [field, v[locale]]));
-    if (Object.keys(localized).length) await odoo.write(model, [id], localized, lang);
+async function translate(model, id, values, locales = Object.keys(ODOO_LANG)) {
+  for (const [field, text] of Object.entries(values).filter(([, v]) => v)) {
+    const translations = Object.fromEntries(locales.filter((l) => text[l]).map((l) => [ODOO_LANG[l], text[l]]));
+    await odoo.call(model, 'update_field_translations', { ids: [id], field_name: field, translations });
   }
 }
 
 async function ensureCustomFields(modelName, fields) {
-  const model = await oneOf('ir.model', [['model', '=', modelName]]);
+  const model = await odoo.one('ir.model', [['model', '=', modelName]]);
   const existing = new Set((await odoo.searchRead('ir.model.fields', [['model_id', '=', model.id], ['name', '=like', 'x_fw_%']], ['name'])).map((f) => f.name));
   for (const [name, ttype, label, extra = {}] of fields) {
     if (!existing.has(name)) await odoo.create('ir.model.fields', { model_id: model.id, name, ttype, field_description: label, ...extra });
@@ -112,7 +109,7 @@ async function ensureCustomFields(modelName, fields) {
 }
 
 async function ensureView(name, model, inheritId, arch) {
-  const view = await oneOf('ir.ui.view', [['name', '=', name]]);
+  const view = await odoo.one('ir.ui.view', [['name', '=', name]]);
   if (view) await odoo.write('ir.ui.view', [view.id], { arch_db: arch });
   else await odoo.create('ir.ui.view', { name, model, inherit_id: inheritId, arch_db: arch });
 }
@@ -125,12 +122,12 @@ async function ensureFields() {
   await ensureView(VALUE_VIEW_NAME, 'product.attribute', await xmlId('product', 'product_attribute_view_form'), VALUE_VIEW_ARCH);
 }
 async function ensureAttribute(name, displayType) {
-  const found = await oneOf('product.attribute', [['name', '=', name]]);
+  const found = await odoo.one('product.attribute', [['name', '=', name]]);
   return found?.id ?? odoo.create('product.attribute', { name, display_type: displayType, create_variant: 'always' });
 }
 
 async function ensureValue(attribute, name, extra) {
-  const found = await oneOf('product.attribute.value', [['attribute_id', '=', attribute], [FIELDS.code, '=', extra[FIELDS.code]]]);
+  const found = await odoo.one('product.attribute.value', [['attribute_id', '=', attribute], [FIELDS.code, '=', extra[FIELDS.code]]]);
   if (found) {
     await odoo.write('product.attribute.value', [found.id], extra);
     return found.id;
@@ -139,9 +136,8 @@ async function ensureValue(attribute, name, extra) {
 }
 
 async function ensureFinishes(attribute, products) {
-  const finishes = new Map(products.flatMap((p) => p.finishes.map((f) => [f.id, f])));
   const ids = new Map();
-  for (const finish of finishes.values()) {
+  for (const finish of uniqueFinishes(products)) {
     const id = await ensureValue(attribute, finish.name.nl, { html_color: finish.color, [FIELDS.code]: finish.id });
     await translate('product.attribute.value', id, { name: finish.name });
     ids.set(finish.id, id);
@@ -161,14 +157,14 @@ const SALE_TAX_RATE = 21;
 const PRICE_INCLUDED = { active: true, price_include_override: 'tax_included' };
 
 async function defaultSaleTax() {
-  const { account_sale_tax_id: tax } = await oneOf('res.company', [], ['account_sale_tax_id']);
-  const found = tax && (await oneOf('account.tax', [['id', '=', tax[0]], ['amount_type', '=', 'percent'], ['amount', '=', SALE_TAX_RATE]]));
+  const { account_sale_tax_id: tax } = await odoo.one('res.company', [], ['account_sale_tax_id']);
+  const found = tax && (await odoo.one('account.tax', [['id', '=', tax[0]], ['amount_type', '=', 'percent'], ['amount', '=', SALE_TAX_RATE]]));
   if (!found) throw new Error(`odoo-seed: the company's default sale tax must be ${SALE_TAX_RATE}%`);
   return found.id;
 }
 
 async function ensureSaleTax() {
-  const found = await oneOf('account.tax', [['name', '=', SALE_TAX_NAME], ['type_tax_use', '=', 'sale'], ['active', 'in', [true, false]]]);
+  const found = await odoo.one('account.tax', [['name', '=', SALE_TAX_NAME], ['type_tax_use', '=', 'sale'], ['active', 'in', [true, false]]]);
   if (found) {
     await odoo.write('account.tax', [found.id], PRICE_INCLUDED);
     return found.id;
@@ -189,7 +185,7 @@ async function templateValues(product, index, home, saleTax) {
     purchase_ok: false,
     invoice_policy: 'order',
     list_price: product.pricing.fixed ?? product.pricing.base,
-    taxes_id: many([saleTax]),
+    taxes_id: replaceWith([saleTax]),
     image_1920: await imageData(product.image),
     [FIELDS.online]: true,
     [FIELDS.tone]: product.tone,
@@ -215,13 +211,13 @@ const translatedValues = (product) => ({
 });
 
 async function attributeLines(product, attributes) {
-  const lines = [[0, 0, { attribute_id: attributes.finish, value_ids: many(product.finishes.map((f) => attributes.finishIds.get(f.id))) }]];
-  if (product.sizing) lines.push([0, 0, { attribute_id: attributes.height, value_ids: many(product.sizing.heights.map((h) => attributes.heightIds.get(h))) }]);
+  const lines = [[0, 0, { attribute_id: attributes.finish, value_ids: replaceWith(product.finishes.map((f) => attributes.finishIds.get(f.id))) }]];
+  if (product.sizing) lines.push([0, 0, { attribute_id: attributes.height, value_ids: replaceWith(product.sizing.heights.map((h) => attributes.heightIds.get(h))) }]);
   return lines;
 }
 
 async function templateValue(template, value) {
-  return oneOf('product.template.attribute.value', [['product_tmpl_id', '=', template], ['product_attribute_value_id', '=', value]]);
+  return odoo.one('product.template.attribute.value', [['product_tmpl_id', '=', template], ['product_attribute_value_id', '=', value]]);
 }
 
 async function setFinishOrder(template, product, attributes) {
@@ -241,7 +237,7 @@ async function setHeightPrices(template, product, attributes) {
 
 async function upsertProduct(product, index, home, attributes, saleTax) {
   const values = await templateValues(product, index, home, saleTax);
-  const found = await oneOf('product.template', [['default_code', '=', product.id], ['active', 'in', [true, false]]]);
+  const found = await odoo.one('product.template', [['default_code', '=', product.id], ['active', 'in', [true, false]]]);
   let id = found?.id;
   if (id) {
     await odoo.write('product.template', [id], { ...values, attribute_line_ids: [[5, 0, 0], ...(await attributeLines(product, attributes))] });
@@ -260,22 +256,33 @@ async function setStock(template, quantity) {
   await odoo.write('product.template', [template], { is_storable: quantity != null });
   if (quantity == null) return;
   const [variant] = await odoo.searchRead('product.product', [['product_tmpl_id', '=', template]], ['id'], { order: 'id', limit: 1 });
-  const location = (await oneOf('stock.warehouse', [], ['lot_stock_id'])).lot_stock_id[0];
-  const quant = await oneOf('stock.quant', [['product_id', '=', variant.id], ['location_id', '=', location]]);
-  const quantId = quant?.id ?? (await odoo.call('stock.quant', 'create', { vals_list: [{ product_id: variant.id, location_id: location, inventory_quantity: quantity }], context: { inventory_mode: true } }))[0];
-  await odoo.call('stock.quant', 'write', { ids: [quantId], vals: { inventory_quantity: quantity }, context: { inventory_mode: true } });
+  const location = (await odoo.one('stock.warehouse', [], ['lot_stock_id'])).lot_stock_id[0];
+  const quant = await odoo.one('stock.quant', [['product_id', '=', variant.id], ['location_id', '=', location]]);
+  const inventory = { context: { inventory_mode: true } };
+  const created = () => odoo.call('stock.quant', 'create', { vals_list: [{ product_id: variant.id, location_id: location, inventory_quantity: quantity }], ...inventory });
+  const quantId = quant?.id ?? (await created())[0];
+  await odoo.call('stock.quant', 'write', { ids: [quantId], vals: { inventory_quantity: quantity }, ...inventory });
   await odoo.call('stock.quant', 'action_apply_inventory', { ids: [quantId] });
 }
 
 async function ensureDelivery(delivery, saleTax) {
-  const found = await oneOf('product.template', [['default_code', '=', CODES.delivery]]);
-  const values = { name: 'Levering', default_code: CODES.delivery, type: 'service', sale_ok: true, purchase_ok: false, invoice_policy: 'order', list_price: delivery.price, taxes_id: many([saleTax]) };
+  const found = await odoo.one('product.template', [['default_code', '=', CODES.delivery]]);
+  const values = {
+    name: 'Levering',
+    default_code: CODES.delivery,
+    type: 'service',
+    sale_ok: true,
+    purchase_ok: false,
+    invoice_policy: 'order',
+    list_price: delivery.price,
+    taxes_id: replaceWith([saleTax]),
+  };
   if (found) await odoo.write('product.template', [found.id], values);
   else await odoo.create('product.template', values);
 }
 
 async function ensureJournal() {
-  if (await oneOf('account.journal', [['code', '=', CODES.journal]])) return;
+  if (await odoo.one('account.journal', [['code', '=', CODES.journal]])) return;
   await odoo.create('account.journal', { name: 'Mollie', code: CODES.journal, type: 'bank' });
 }
 
@@ -294,11 +301,11 @@ async function ensureWebhooks() {
   if (retired.length) await odoo.call('base.automation', 'unlink', { ids: retired.map((r) => r.id) });
   if (!url) return console.warn('odoo-seed: set ODOO_WEBHOOK_URL to notify the website of product changes');
   for (const [modelName, triggers] of Object.entries(WEBHOOK_TRIGGERS)) {
-    const model = await oneOf('ir.model', [['model', '=', modelName]]);
+    const model = await odoo.one('ir.model', [['model', '=', modelName]]);
     for (const trigger of triggers) {
       const name = `Website bijwerken: ${modelName} (${trigger})`;
       const rule = { name, model_id: model.id, trigger, active: true };
-      const found = await oneOf('base.automation', [['name', '=', name], ['active', 'in', [true, false]]], ['action_server_ids']);
+      const found = await odoo.one('base.automation', [['name', '=', name], ['active', 'in', [true, false]]], ['action_server_ids']);
       if (found) {
         await odoo.write('base.automation', [found.id], rule);
         await odoo.write('ir.actions.server', found.action_server_ids, { webhook_url: url });
@@ -313,7 +320,7 @@ const SOURCE_LANG = 'en_US';
 const paragraphs = (text) => text.split('\n\n').map((p) => esc(p).replaceAll('\n', '<br>'));
 
 async function ensureInvoiceTerms(site, catalog) {
-  const company = (await oneOf('res.company', [])).id;
+  const company = (await odoo.one('res.company', [])).id;
   const terms = (locale) => paragraphs(legalText({ site, catalog: { data: catalog }, i18n: createI18n(site, locale), locale }, 'terms'));
   const [source, ...translated] = Object.entries(ODOO_LANG).sort(([, lang]) => (lang === SOURCE_LANG ? -1 : 1));
   await odoo.call('ir.config_parameter', 'set_bool', { key: 'account.use_invoice_terms', value: true });
@@ -323,7 +330,8 @@ async function ensureInvoiceTerms(site, catalog) {
   for (const [locale, lang] of translated) {
     const target = terms(locale);
     if (target.length !== sources.length) throw new Error(`odoo-seed: terms in ${locale} have ${target.length} paragraphs, ${SOURCE_LANG} has ${sources.length}`);
-    await odoo.call('res.company', 'update_field_translations', { ids: [company], field_name: 'invoice_terms', translations: { [lang]: Object.fromEntries(sources.map((term, i) => [term, target[i]])) } });
+    const translations = { [lang]: Object.fromEntries(sources.map((term, i) => [term, target[i]])) };
+    await odoo.call('res.company', 'update_field_translations', { ids: [company], field_name: 'invoice_terms', translations });
   }
 }
 
@@ -331,7 +339,7 @@ const DAY_FIRST = '%d/%m/%Y';
 
 async function ensureQwebView(xmlid, name, arch) {
   const [module, key] = xmlid.split('.');
-  const found = await oneOf('ir.model.data', [['module', '=', module], ['name', '=', key]], ['res_id']);
+  const found = await odoo.one('ir.model.data', [['module', '=', module], ['name', '=', key]], ['res_id']);
   if (found) {
     await odoo.write('ir.ui.view', [found.res_id], { arch_db: arch });
     return found.res_id;
@@ -343,8 +351,8 @@ async function ensureQwebView(xmlid, name, arch) {
 
 async function ensureReportLayout(site, arch) {
   const view = await ensureQwebView(REPORT_LAYOUT, `${site.name}: documents`, arch);
-  if (!(await oneOf('report.layout', [['view_id', '=', view]]))) await odoo.create('report.layout', { name: site.name, view_id: view, sequence: 0 });
-  const company = (await oneOf('res.company', [])).id;
+  if (!(await odoo.one('report.layout', [['view_id', '=', view]]))) await odoo.create('report.layout', { name: site.name, view_id: view, sequence: 0 });
+  const company = (await odoo.one('res.company', [])).id;
   await odoo.write('res.company', [company], { external_report_layout_id: view, display_qr_code: false });
 }
 
@@ -364,11 +372,36 @@ async function ensureDocuments(site, catalog) {
   await ensureInvoiceEmail(documents);
 }
 
-async function importProducts(saleTax) {
+async function importedProducts() {
   const catalog = await readJson('catalog.json', IMPORT_DIR);
   const products = await Promise.all(catalog.products.map((id) => readJson(`products/${id}.json`, IMPORT_DIR)));
   const unlisted = (await readdir(join(IMPORT_DIR, 'products'))).filter((f) => !catalog.products.includes(f.replace(/\.json$/, '')));
   if (unlisted.length) console.warn(`odoo-seed: skipping unlisted ${unlisted.join(', ')}`);
+  return products;
+}
+
+const TRANSLATED_LOCALES = Object.keys(ODOO_LANG).filter((locale) => ODOO_LANG[locale] !== SOURCE_LANG);
+const uniqueFinishes = (products) => new Map(products.flatMap((p) => p.finishes.map((f) => [f.id, f]))).values();
+
+async function importTexts() {
+  const products = await importedProducts();
+  for (const product of products) {
+    const found = await oneOf('product.template', [['default_code', '=', product.id], ['active', 'in', [true, false]]]);
+    if (!found) {
+      console.warn(`odoo-seed: ${product.id} is not in Odoo, skipped`);
+      continue;
+    }
+    await translate('product.template', found.id, translatedValues(product), TRANSLATED_LOCALES);
+    console.log(`odoo-seed: texts of ${product.id}`);
+  }
+  for (const finish of uniqueFinishes(products)) {
+    const value = await oneOf('product.attribute.value', [['attribute_id.name', '=', ATTRIBUTES.finish], [FIELDS.code, '=', finish.id]]);
+    if (value) await translate('product.attribute.value', value.id, { name: finish.name }, TRANSLATED_LOCALES);
+  }
+}
+
+async function importProducts(saleTax) {
+  const products = await importedProducts();
   const finish = await ensureAttribute(ATTRIBUTES.finish, 'color');
   const height = await ensureAttribute(ATTRIBUTES.height, 'pills');
   const attributes = { finish, height, finishIds: await ensureFinishes(finish, products), heightIds: await ensureHeights(height, products) };
@@ -382,11 +415,12 @@ async function importProducts(saleTax) {
   }
   for (const product of products) {
     const related = (product.related ?? []).map((id) => templates.get(id)).filter(Boolean);
-    await odoo.write('product.template', [templates.get(product.id)], { optional_product_ids: many(related) });
+    await odoo.write('product.template', [templates.get(product.id)], { optional_product_ids: replaceWith(related) });
   }
 }
 
 async function seed() {
+  if (IMPORT_DIR && options.texts) return importTexts();
   const catalog = await readJson('content/catalog.json');
   const site = await readJson('content/site.json');
   await ensureFields();

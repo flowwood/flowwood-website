@@ -44,9 +44,14 @@ customElements.define(
     showAvailability(available) {
       this.add.disabled = !available;
       if (!('labelSoldOut' in this.dataset)) return;
-      const [html, label] = available || this.level() === undefined ? this.addContent : [this.dataset.labelSoldOut, this.dataset.labelSoldOutNamed];
-      if (this.add.innerHTML !== html) this.add.innerHTML = html;
-      this.add.ariaLabel = label;
+      const [content, label] = this.addContent;
+      if (available || this.level() === undefined) {
+        if (this.add.innerHTML !== content) this.add.innerHTML = content;
+        this.add.ariaLabel = label;
+        return;
+      }
+      if (this.add.textContent !== this.dataset.labelSoldOut) this.add.textContent = this.dataset.labelSoldOut;
+      this.add.ariaLabel = this.dataset.labelSoldOutNamed;
     }
 
     render() {

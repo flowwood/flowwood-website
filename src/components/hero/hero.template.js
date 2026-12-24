@@ -12,12 +12,16 @@ export function hero(ctx) {
   const total = String(products.length).padStart(2, '0');
   const frame = products.map(heroPhoto).reduce((a, i) => (i.width < a.width ? i : a));
   const hidden = (k) => (k ? ' aria-hidden="true"' : '');
-  const related = (p) => (site.home.collection.products.length ? `<a ${b('related', { key: p.id, cls: 'link hit' })} href="#collection--home">${t('seeRelated')} →</a>` : '');
+  const collectionHref = `#${bem('collection', 'home').id()}`;
+  const related = (p) =>
+    site.home.collection.products.length
+      ? `<a ${b('related', { key: p.id, cls: 'link hit' })} href="${collectionHref}">${t('seeRelated')} <span ${b('related-arrow', { key: p.id })} aria-hidden="true">→</span></a>`
+      : '';
 
   const slides = products
     .map(
       (p, k) => `<div ${b('slide', { key: p.id, mods: { [p.tone]: true } })}${hidden(k)}>
-      ${img(heroPhoto(p), { attrs: b('image', { key: p.id }), alt: p.name, priority: k === 0 || 'low' })}
+      ${img(heroPhoto(p), { attrs: b('image', { key: p.id }), alt: i18n.t('productCard.imageAlt', { name: p.name, summary: i18n.loc(p.summary) }), priority: k === 0 || 'low' })}
       <span ${b('scrim', { key: p.id })}></span>
     </div>`,
     )
@@ -67,7 +71,7 @@ export function hero(ctx) {
 
   return `<fw-hero ${b()} role="region" aria-roledescription="carousel" aria-label="${t('label')}" data-active="0" data-tone="${products[0].tone}" data-products="${products.map((p) => p.id).join(' ')}" style="--autoplay:${Number(site.home.hero.autoplaySeconds)}s;--hero-frame-w:${Number(frame.width)}px;--hero-frame-h:${Number(frame.height)}px">
   <aside ${b('aside')}>
-    <h1 ${b('wordmark')}><a ${b('home', { cls: 'hit' })} href="${i18n.url('home')}">${esc(site.name)}</a></h1>
+    <h1 ${b('wordmark')}><a ${b('home', { cls: 'hit' })} href="${i18n.url('home')}">${esc(site.name)} <span ${b('tagline', { cls: 'visually-hidden' })}>${t('tagline')}</span></a></h1>
   </aside>
   <div ${b('main')}>
     <div ${b('slides')}>${slides}</div>

@@ -26,6 +26,13 @@ export function reflectValidity(input) {
 }
 
 const supportsAnchorPositioning = CSS.supports('position-anchor: --a');
+const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+const ARROW_STEPS = { ArrowLeft: -1, ArrowRight: 1 };
+
+export const hasModifier = (e) => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+const isPlainKey = (e) => !e.defaultPrevented && !hasModifier(e) && !e.target.closest?.(EDITABLE);
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class FwElement extends HTMLElement {
   connectedCallback() {
@@ -39,6 +46,10 @@ export class FwElement extends HTMLElement {
   }
 
   setup() {}
+
+  showWhen(state) {
+    for (const el of this.$$('[data-when]')) el.hidden = el.dataset.when !== state;
+  }
 
   $(selector) {
     return this.querySelector(selector);
@@ -56,6 +67,20 @@ export class FwElement extends HTMLElement {
         if (e.newState !== 'open') return;
         const r = invoker.getBoundingClientRect();
         Object.assign(popover.style, { position: 'fixed', margin: '0', top: `${r.bottom + 6}px`, left: 'auto', right: `${document.documentElement.clientWidth - r.right}px` });
+      },
+      { signal: this.signal },
+    );
+  }
+
+  arrowKeys(area, step) {
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        const direction = ARROW_STEPS[e.key];
+        if (!direction || !isPlainKey(e) || document.querySelector('dialog[open]')) return;
+        if (!area.matches(':hover') && !area.contains(document.activeElement)) return;
+        e.preventDefault();
+        step(direction);
       },
       { signal: this.signal },
     );

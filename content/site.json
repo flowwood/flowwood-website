@@ -9,13 +9,15 @@
       "label": "Nederlands",
       "code": "NL",
       "lang": "nl-BE",
-      "numberFormat": "nl-BE"
+      "numberFormat": "nl-BE",
+      "ogLocale": "nl_BE"
     },
     "en": {
       "label": "English",
       "code": "EN",
       "lang": "en",
-      "numberFormat": "en-IE"
+      "numberFormat": "en-IE",
+      "ogLocale": "en_GB"
     }
   },
   "routes": {
@@ -86,7 +88,8 @@
     "email": "info@flowwood.be",
     "legalName": "Flowwood",
     "address": "[Straat en nummer], [postcode] [gemeente], België",
-    "enterpriseNumber": "[ondernemingsnummer]"
+    "enterpriseNumber": "[ondernemingsnummer]",
+    "founder": "Kevin Janssen"
   },
   "limits": {
     "name": 100,
@@ -111,32 +114,32 @@
   "meta": {
     "home": {
       "title": {
-        "en": "Flowwood · Bespoke pedestals and interior pieces",
-        "nl": "Flowwood · Sokkels en interieurstukken op maat"
+        "en": "Flowwood · Bespoke pedestals and interiors in oak and veneer",
+        "nl": "Flowwood · Sokkels en maatwerk interieur in eik en fineer"
       },
       "description": {
-        "en": "Pedestals, cabinetry and interior pieces made to measure in fine veneers and lacquers.",
-        "nl": "Sokkels, kastenwerk en interieurstukken op maat, in edele fineren en lakken."
+        "en": "Custom-size pedestals in oak veneer and matt lacquer, plus bespoke kitchens, cabinetry and interiors. Free delivery in Belgium, the Netherlands and Luxembourg.",
+        "nl": "Sokkels op maat in eikenfineer en matte lak, en keukens, kasten en interieurs op maat. Gratis geleverd en geplaatst in België, Nederland en Luxemburg."
       }
     },
     "shop": {
       "title": {
-        "en": "Shop · Flowwood",
-        "nl": "Winkel · Flowwood"
+        "en": "Shop · Bespoke pedestals, glass and stoneware · Flowwood",
+        "nl": "Winkel · Sokkels op maat, glas en steengoed · Flowwood"
       },
       "description": {
-        "en": "All Flowwood pieces, by collection.",
-        "nl": "Alle stukken van Flowwood, per collectie."
+        "en": "Pedestals in oak veneer and matt lacquer, standard or custom size, plus glass and stoneware objects. Free delivery in Belgium, the Netherlands and Luxembourg.",
+        "nl": "Sokkels in eikenfineer en matte lak, in standaardhoogtes of op maat, en objecten in glas en steengoed. Gratis geleverd in België, Nederland en Luxemburg."
       }
     },
     "about": {
       "title": {
-        "en": "About us · Flowwood",
-        "nl": "Over ons · Flowwood"
+        "en": "About Flowwood · Bespoke interiors, kitchens and cabinetry",
+        "nl": "Over Flowwood · Maatwerk interieur, keukens en kasten"
       },
       "description": {
-        "en": "Masters of bespoke work and refined interiors.",
-        "nl": "Meesters in maatwerk en verfijnde interieurs."
+        "en": "Flowwood designs and makes bespoke kitchens, cabinetry and interior pieces, finished by hand in our own workshop. For homeowners, architects and developers.",
+        "nl": "Flowwood ontwerpt en maakt keukens, kasten en interieurstukken op maat, met de hand afgewerkt in ons atelier. Voor particulieren, architecten en ontwikkelaars."
       }
     },
     "cart": {
@@ -151,12 +154,12 @@
     },
     "contact": {
       "title": {
-        "en": "Contact · Flowwood",
-        "nl": "Contact · Flowwood"
+        "en": "Contact · Ask about pedestals or bespoke work · Flowwood",
+        "nl": "Contact · Vraag naar sokkels of maatwerk · Flowwood"
       },
       "description": {
-        "en": "Call, email or send Flowwood a message about a piece, a bespoke project or your order.",
-        "nl": "Bel, mail of stuur Flowwood een bericht over een stuk, een project op maat of je bestelling."
+        "en": "Call, email or message Flowwood about a pedestal, a bespoke interior or your order. With answers about custom-size prices, delivery and returns.",
+        "nl": "Bel, mail of stuur Flowwood een bericht over een sokkel, een interieur op maat of je bestelling. Met antwoorden over prijzen op maat, levering en retour."
       }
     },
     "checkout": {
@@ -181,22 +184,22 @@
     },
     "terms": {
       "title": {
-        "en": "Terms and conditions · Flowwood",
-        "nl": "Algemene voorwaarden · Flowwood"
+        "en": "Terms and conditions · Delivery and returns · Flowwood",
+        "nl": "Algemene voorwaarden · Levering en retour · Flowwood"
       },
       "description": {
-        "en": "Ordering, payment, delivery, right of withdrawal and guarantee at Flowwood.",
-        "nl": "Bestellen, betalen, levering, herroepingsrecht en garantie bij Flowwood."
+        "en": "Ordering, payment, free delivery and placement, the 14-day right of withdrawal and the 2-year legal guarantee: the Flowwood terms and conditions.",
+        "nl": "Bestellen, betalen, gratis levering en plaatsing, 14 dagen herroepingsrecht en 2 jaar wettelijke garantie: de algemene voorwaarden van Flowwood."
       }
     },
     "privacy": {
       "title": {
-        "en": "Privacy statement · Flowwood",
-        "nl": "Privacyverklaring · Flowwood"
+        "en": "Privacy statement · How Flowwood uses your data",
+        "nl": "Privacyverklaring · Hoe Flowwood je gegevens gebruikt"
       },
       "description": {
-        "en": "What data Flowwood processes, why, for how long and what your rights are.",
-        "nl": "Welke gegevens Flowwood verwerkt, waarom, hoe lang en wat je rechten zijn."
+        "en": "Which personal data Flowwood processes when you order or send a message, why, how long we keep it and what your rights are.",
+        "nl": "Welke persoonsgegevens Flowwood verwerkt als je bestelt of een bericht stuurt, waarom, hoe lang we ze bewaren en welke rechten je hebt."
       }
     },
     "order": {
@@ -211,12 +214,12 @@
     },
     "projects": {
       "title": {
-        "en": "Projects · Flowwood",
-        "nl": "Projecten · Flowwood"
+        "en": "Projects · Bespoke kitchens and interiors · Flowwood",
+        "nl": "Projecten · Keukens en interieurs op maat · Flowwood"
       },
       "description": {
-        "en": "Kitchens, cabinetry and interiors made to measure by hand in our workshop: a selection of our projects.",
-        "nl": "Keukens, kasten en interieurs op maat, met de hand gemaakt in ons atelier: een greep uit onze projecten."
+        "en": "Kitchens, walk-in wardrobes, TV walls and interiors made to measure by hand in our workshop: a selection of Flowwood projects.",
+        "nl": "Keukens, inloopkasten, TV-wanden en interieurs op maat, met de hand gemaakt in ons atelier: een greep uit de projecten van Flowwood."
       }
     }
   },
@@ -942,6 +945,10 @@
       "slide": {
         "en": "Show {name}",
         "nl": "Toon {name}"
+      },
+      "tagline": {
+        "en": "– pedestals, kitchens and interiors made to measure",
+        "nl": "– sokkels, keukens en interieur op maat"
       }
     },
     "productCard": {
@@ -976,6 +983,10 @@
       "alsoInCartTitle": {
         "en": "Also in your cart",
         "nl": "Ook in je winkelmand"
+      },
+      "imageAlt": {
+        "en": "{name}, {summary}",
+        "nl": "{name}, {summary}"
       }
     },
     "product": {
@@ -1024,12 +1035,12 @@
         "nl": "Levering & retour"
       },
       "inStock": {
-        "en": "In stock, delivered in 2–4 working days",
-        "nl": "Op voorraad, geleverd in 2–4 werkdagen"
+        "en": "In stock, delivered in {from}–{to} working days",
+        "nl": "Op voorraad, geleverd in {from}–{to} werkdagen"
       },
       "deliveryBody": {
-        "en": "Delivered to your door in {countries}, carefully packed in recycled materials.",
-        "nl": "Aan huis geleverd in {countries}, zorgvuldig verpakt in gerecycleerde materialen."
+        "en": "Delivered and placed free of charge by our own team in {countries}.",
+        "nl": "Gratis geleverd en geplaatst door ons eigen team in {countries}."
       },
       "returnsBody": {
         "en": "Changed your mind? Standard pieces come with a 14-day right of withdrawal after delivery. Pieces made to measure are excluded.",
@@ -1038,6 +1049,46 @@
       "related": {
         "en": "Pairs well with {name}",
         "nl": "Past mooi bij {name}"
+      },
+      "metaTitle": {
+        "en": "{name} · {summary} · Flowwood",
+        "nl": "{name} · {summary} · Flowwood"
+      },
+      "metaDescription": {
+        "en": "{name}: {summary}, {price}{custom}. {availability}. Free delivery in {countries}.",
+        "nl": "{name}: {summary}, {price}{custom}. {availability}. Gratis geleverd in {countries}."
+      },
+      "metaCustom": {
+        "en": ", or made to measure",
+        "nl": ", ook op maat"
+      },
+      "madeToOrder": {
+        "en": "Made to order, delivered in {from}–{to} weeks",
+        "nl": "Op bestelling gemaakt, geleverd in {from}–{to} weken"
+      },
+      "guaranteeBody": {
+        "en": "Every piece, including one made to measure, has a 2-year legal guarantee from delivery.",
+        "nl": "Elk stuk, ook een stuk op maat, heeft 2 jaar wettelijke garantie vanaf levering."
+      },
+      "specPrice": {
+        "en": "{dimensions} · {price}",
+        "nl": "{dimensions} · {price}"
+      },
+      "customPrice": {
+        "en": "A custom size costs {base} (the price at {h0} cm high and {w0} cm wide), plus {perHeight} per extra cm of height, {perWidth} per extra cm of width and a {surcharge} surcharge, rounded to {roundTo}. For example: {h} cm high and {w} cm wide costs {price}.",
+        "nl": "Op maat betaal je {base} (de prijs bij {h0} cm hoog en {w0} cm breed), plus {perHeight} per extra cm hoogte, {perWidth} per extra cm breedte en {surcharge} toeslag, afgerond op {roundTo}. Bijvoorbeeld: {h} cm hoog en {w} cm breed kost {price}."
+      },
+      "bespoke": {
+        "en": "Bespoke work",
+        "nl": "Maatwerk"
+      },
+      "bespokeBody": {
+        "en": "Beyond this collection we design and make kitchens, cabinetry and interiors entirely to measure.",
+        "nl": "Naast deze collectie ontwerpen en maken we keukens, kastenwerk en interieurs volledig op maat."
+      },
+      "bespokeLink": {
+        "en": "See our bespoke projects",
+        "nl": "Bekijk onze projecten op maat"
       }
     },
     "customSize": {
@@ -1158,8 +1209,20 @@
         "nl": "Handtekening"
       },
       "founder": {
-        "en": "Kevin Janssen, Flowwood",
-        "nl": "Kevin Janssen, Flowwood"
+        "en": "{founder}, {name}",
+        "nl": "{founder}, {name}"
+      },
+      "city": {
+        "en": "Our workshop is in {city}.",
+        "nl": "Ons atelier staat in {city}."
+      },
+      "founded": {
+        "en": "We have been making bespoke interiors since {founded}.",
+        "nl": "We maken interieurs op maat sinds {founded}."
+      },
+      "area": {
+        "en": "We deliver and install in {countries}.",
+        "nl": "We leveren en plaatsen in {countries}."
       }
     },
     "samples": {
@@ -1378,6 +1441,10 @@
       "top": {
         "en": "Back to top",
         "nl": "Naar boven"
+      },
+      "enterpriseNumber": {
+        "en": "Company number {number}",
+        "nl": "Ondernemingsnummer {number}"
       }
     },
     "field": {
@@ -1510,6 +1577,10 @@
       "suggestions": {
         "en": "Address suggestions",
         "nl": "Adressuggesties"
+      },
+      "suggestionsCredit": {
+        "en": "© OpenStreetMap",
+        "nl": "© OpenStreetMap"
       },
       "cityError": {
         "en": "Enter the town or city.",
@@ -1704,6 +1775,10 @@
       "unverified": {
         "en": "We could not confirm that this message comes from a person, so it was not sent. The check needs JavaScript. Please email us directly:",
         "nl": "We konden niet bevestigen dat dit bericht van een persoon komt, dus het is niet verstuurd. De controle heeft JavaScript nodig. Mail ons rechtstreeks:"
+      },
+      "invalid": {
+        "en": "Some details are missing or too long. Please check the form and try again.",
+        "nl": "Sommige gegevens ontbreken of zijn te lang. Controleer het formulier en probeer het opnieuw."
       }
     },
     "notFound": {
@@ -1930,8 +2005,8 @@
         "nl": "Van particuliere opdrachtgevers met een droomkeuken tot architecten en projectontwikkelaars die perfect maatwerk zoeken: een greep uit wat we de voorbije jaren mochten maken."
       },
       "photoAlt": {
-        "en": "{title}, photo {n} of {total}",
-        "nl": "{title}, foto {n} van {total}"
+        "en": "{title} ({category}), bespoke work by Flowwood, photo {n} of {total}",
+        "nl": "{title} ({category}), maatwerk van Flowwood, foto {n} van {total}"
       },
       "request": {
         "en": "The brief",
@@ -1968,12 +2043,58 @@
       "ctaButton": {
         "en": "Get in touch",
         "nl": "Neem contact op"
+      },
+      "shop": {
+        "en": "See our custom pedestals",
+        "nl": "Bekijk onze sokkels op maat"
+      },
+      "metaTitle": {
+        "en": "{title} · Bespoke project · Flowwood",
+        "nl": "{title} · Maatwerkproject · Flowwood"
+      },
+      "metaDescription": {
+        "en": "{summary} Bespoke work by Flowwood, made in our own workshop.",
+        "nl": "{summary} Maatwerk van Flowwood, gemaakt in ons eigen atelier."
+      },
+      "facts": {
+        "en": "About this project",
+        "nl": "Over dit project"
+      },
+      "place": {
+        "en": "Location",
+        "nl": "Locatie"
+      },
+      "year": {
+        "en": "Year",
+        "nl": "Jaar"
+      },
+      "duration": {
+        "en": "Duration",
+        "nl": "Duur"
+      },
+      "materials": {
+        "en": "Materials",
+        "nl": "Materialen"
+      },
+      "scope": {
+        "en": "Scope",
+        "nl": "Opdracht"
+      }
+    },
+    "faq": {
+      "title": {
+        "en": "Frequently asked questions",
+        "nl": "Veelgestelde vragen"
       }
     }
   },
   "projects": [
     {
       "id": "luxe-keuken",
+      "slug": {
+        "en": "luxury-kitchen",
+        "nl": "luxe-keuken"
+      },
       "title": {
         "en": "Luxury kitchen",
         "nl": "Luxe keuken"
@@ -2023,6 +2144,10 @@
     },
     {
       "id": "luxe-inloopkast",
+      "slug": {
+        "en": "luxury-walk-in-wardrobe",
+        "nl": "luxe-inloopkast"
+      },
       "title": {
         "en": "Luxury walk-in wardrobe",
         "nl": "Luxe inloopkast"
@@ -2063,6 +2188,10 @@
     },
     {
       "id": "witte-keuken",
+      "slug": {
+        "en": "white-kitchen",
+        "nl": "witte-keuken"
+      },
       "title": {
         "en": "White kitchen",
         "nl": "Witte keuken"
@@ -2103,6 +2232,10 @@
     },
     {
       "id": "tv-wand",
+      "slug": {
+        "en": "tv-wall",
+        "nl": "tv-wand"
+      },
       "title": {
         "en": "TV wall",
         "nl": "TV-wand"
@@ -2146,6 +2279,10 @@
     },
     {
       "id": "thuisbioscoop",
+      "slug": {
+        "en": "home-cinema",
+        "nl": "thuisbioscoop"
+      },
       "title": {
         "en": "Home cinema",
         "nl": "Thuisbioscoop"
@@ -2198,6 +2335,10 @@
     },
     {
       "id": "interieur-op-maat",
+      "slug": {
+        "en": "bespoke-interior",
+        "nl": "interieur-op-maat"
+      },
       "title": {
         "en": "Bespoke interior",
         "nl": "Interieur op maat"
@@ -2235,6 +2376,68 @@
           "src": "/media/project-interieur-op-maat-3.webp"
         }
       ]
+    }
+  ],
+  "faq": [
+    {
+      "question": {
+        "en": "What does a pedestal in a custom size cost?",
+        "nl": "Wat kost een sokkel op maat?"
+      },
+      "answer": {
+        "en": "A custom-size pedestal can be {hmin} to {hmax} cm high and {wmin} to {wmax} cm wide. You pay the price of the model at its lowest standard height, plus {perHeight} per extra cm of height, {perWidth} per extra cm of width and a {surcharge} surcharge, rounded to {roundTo}. For example: a {example} {h} cm high and {w} cm wide costs {base} + {extraHeight} + {extraWidth} + {surcharge}, rounded {price}.",
+        "nl": "Een sokkel op maat kan {hmin} tot {hmax} cm hoog en {wmin} tot {wmax} cm breed. Je betaalt de prijs van het model in de laagste standaardhoogte, plus {perHeight} per extra cm hoogte, {perWidth} per extra cm breedte en {surcharge} toeslag, afgerond op {roundTo}. Bijvoorbeeld: een {example} van {h} cm hoog en {w} cm breed kost {base} + {extraHeight} + {extraWidth} + {surcharge}, afgerond {price}."
+      }
+    },
+    {
+      "question": {
+        "en": "How soon will my order be delivered?",
+        "nl": "Hoe snel wordt mijn bestelling geleverd?"
+      },
+      "answer": {
+        "en": "A piece in stock is delivered in {stockFrom}–{stockTo} working days. A piece we make to order or to measure is delivered {from} to {to} weeks after we confirm your order.",
+        "nl": "Een stuk op voorraad leveren we in {stockFrom}–{stockTo} werkdagen. Een stuk dat we op bestelling of op maat maken, leveren we {from} tot {to} weken na de bevestiging van je bestelling."
+      }
+    },
+    {
+      "question": {
+        "en": "Where do you deliver and what does delivery cost?",
+        "nl": "Waar leveren jullie en wat kost de levering?"
+      },
+      "answer": {
+        "en": "We deliver in {countries}. Our own team delivers the piece and places it in your home, at a moment we plan together with you. Delivery and placement: {deliveryCost}.",
+        "nl": "We leveren in {countries}. Ons eigen team levert het stuk en plaatst het bij je thuis; het moment plannen we samen met je in. Levering en plaatsing: {deliveryCost}."
+      }
+    },
+    {
+      "question": {
+        "en": "Can I return a piece?",
+        "nl": "Kan ik een stuk terugsturen?"
+      },
+      "answer": {
+        "en": "Standard pieces come with a 14-day right of withdrawal after delivery, without giving a reason. We refund you within 14 days of receiving your withdrawal; the cost of returning the piece is yours. Pieces made to measure are excluded. Send your withdrawal to {email}.",
+        "nl": "Voor een standaardstuk heb je 14 dagen herroepingsrecht na levering, zonder opgave van redenen. We betalen je terug binnen 14 dagen nadat we je herroeping ontvingen; de kosten van het terugsturen zijn voor jou. Stukken op maat vallen niet onder het herroepingsrecht. Meld je herroeping via {email}."
+      }
+    },
+    {
+      "question": {
+        "en": "What guarantee do I get?",
+        "nl": "Welke garantie krijg ik?"
+      },
+      "answer": {
+        "en": "Every piece, including one made to measure, is covered by the 2-year legal guarantee from delivery. Report a defect within 2 months of noticing it, ideally with a photo, at {email}.",
+        "nl": "Elk stuk, ook een stuk op maat, valt onder de wettelijke garantie van 2 jaar vanaf levering. Meld een gebrek binnen 2 maanden nadat je het opmerkt, liefst met een foto, via {email}."
+      }
+    },
+    {
+      "question": {
+        "en": "How do I order samples or a bespoke piece?",
+        "nl": "Hoe bestel ik stalen of een stuk op maat?"
+      },
+      "answer": {
+        "en": "You choose a pedestal in your own size directly on its product page, under “{custom}”. For free veneer, lacquer or material samples (up to three), or for a bespoke kitchen, cabinet or interior, call {phone}, email {email} or send a message through the contact form.",
+        "nl": "Een sokkel in een eigen maat kies je rechtstreeks op de productpagina, via “{custom}”. Voor gratis stalen van fineer, lak of materiaal (tot drie), of voor een keuken, kast of interieur op maat, bel je {phone}, mail je naar {email} of stuur je een bericht via het contactformulier."
+      }
     }
   ]
 }

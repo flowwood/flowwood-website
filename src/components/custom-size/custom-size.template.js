@@ -1,10 +1,11 @@
 import { bem, esc, img } from '../../js/bem.js';
 import { swatches } from '../product-card/product-card.template.js';
 
-export const customSize = () => `<dialog ${bem('custom-size')()}></dialog>`;
+export const b = bem('custom-size');
+
+export const customSize = () => `<dialog ${b()}></dialog>`;
 
 export function customSizeBody({ i18n, catalog }, { product: p, config: c, soldOut = false }) {
-  const b = bem('custom-size');
   const t = (k, vars) => esc(i18n.t(`customSize.${k}`, vars));
   const cs = catalog.customSize;
   const finish = esc(i18n.loc(catalog.finish(p, c.finish).name));
@@ -27,7 +28,9 @@ export function customSizeBody({ i18n, catalog }, { product: p, config: c, soldO
 </div>`;
   };
 
-  return `<div ${b('panel')}>
+  const addLabel = `${t('add')}<span ${b('add-icon', { cls: 'button__icon button__icon--accent' })} aria-hidden="true">+</span>`;
+
+  return `<fw-custom-size ${b('panel')}>
   <div ${b('head')}>
     <span ${b('title', { cls: 'eyebrow' })}>${t('title')}</span>
     <button ${b('close', { cls: 'button button--icon hit' })} type="button" data-close aria-label="${esc(i18n.t('common.close'))}">×</button>
@@ -51,7 +54,7 @@ export function customSizeBody({ i18n, catalog }, { product: p, config: c, soldO
   ${field('h', cs.height, 'height')}
   ${field('w', cs.width, 'width')}
   <dl ${b('summary')}>
-    <div ${b('row', { key: 'size' })}><dt ${b('term', { key: 'size' })}>${t('size')}</dt><dd ${b('dims')}>${esc(catalog.outerDimensions(p, catalog.customDims(c)))}</dd></div>
+    <div ${b('row', { key: 'size' })}><dt ${b('term', { key: 'size' })}>${t('size')}</dt><dd ${b('dims')}>${esc(catalog.outerDimensions(p, catalog.customDims(c), i18n))}</dd></div>
     <div ${b('row', { key: 'delivery' })}><dt ${b('term', { key: 'delivery' })}>${t('delivery')}</dt><dd ${b('lead')}>${t('leadTime')}</dd></div>
   </dl>
   <div ${b('actions')}>
@@ -59,8 +62,8 @@ export function customSizeBody({ i18n, catalog }, { product: p, config: c, soldO
       <span ${b('price-label', { cls: 'eyebrow' })}>${t('price')}</span>
       <span ${b('price', { cls: 'figure' })} aria-live="polite">${esc(i18n.money(catalog.price(c)))}</span>
     </div>
-    <button ${b('add', { cls: 'button button--primary' })} type="button" data-add${soldOut ? ' disabled' : ''}>${soldOut ? esc(i18n.t('common.soldOut')) : `${t('add')}<span ${b('add-icon', { cls: 'button__icon button__icon--accent' })} aria-hidden="true">+</span>`}</button>
+    <button ${b('add', { cls: 'button button--primary' })} type="button" data-add${soldOut ? ' disabled' : ''}>${soldOut ? esc(i18n.t('common.soldOut')) : addLabel}</button>
     <button ${b('later', { cls: 'hit' })} type="button" data-close>${t('later')}</button>
   </div>
-</div>`;
+</fw-custom-size>`;
 }

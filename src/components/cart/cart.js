@@ -2,10 +2,10 @@ import { FwElement, page } from '../../js/element.js';
 import { cart, config, stock } from '../../js/store.js';
 import { transition } from '../../js/router.js';
 import { productOfKey, stockLeft, sum } from '../../js/catalog.js';
-import { cartTiles, isSoldOut } from './cart.template.js';
+import { b, cartTiles, isSoldOut } from './cart.template.js';
 import '../cart-control/cart-control.js';
 
-let cheerIndex = 0;
+const at = (element, key) => `#${b.id(element, key)}`;
 
 customElements.define(
   'fw-cart',
@@ -19,8 +19,7 @@ customElements.define(
       this.ctx = await page();
       if (this.signal.aborted) return;
       const list = this.ctx.i18n.t('cart.cheers');
-      cheerIndex = (cheerIndex + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
-      line.textContent = list[cheerIndex];
+      line.textContent = list[1 + Math.floor(Math.random() * (list.length - 1))] ?? list[0];
 
       addEventListener('cart:change', () => this.render(), { signal: this.signal });
       addEventListener('stock:change', () => this.render(), { signal: this.signal });
@@ -28,17 +27,17 @@ customElements.define(
       this.on('click', '[data-toggle]', (e, el) => this.toggle(el.dataset.toggle));
       this.on('click', '[data-adding]', () => {
         this.adding = !this.adding;
-        this.render(this.adding ? `#cart__tile--${this.open} [data-add]` : `#cart__another--${this.open}`);
+        this.render(this.adding ? `${at('tile', this.open)} [data-add]` : at('another', this.open));
       });
       this.on('click', '[data-add]', (e, el) => {
         if (stockLeft(stock.of(this.ctx.catalog.product(productOfKey(el.dataset.add))), el.dataset.add, cart.lines) === 0) return;
         this.adding = false;
-        this.focusNext = `#cart__another--${this.open}`;
+        this.focusNext = at('another', this.open);
         cart.add(el.dataset.add);
       });
       this.on('click', '[data-custom]', (e, el) => this.custom(el.dataset.custom, el.dataset.finish));
       this.on('click', '[data-remove-line]', (e, el) => {
-        this.focusNext = `#cart__panel-close--${this.open}`;
+        this.focusNext = at('panel-close', this.open);
         cart.remove(el.dataset.removeLine);
       });
       this.on('click', '[data-remove]', (e, el) => this.removeTile(el.closest('.cart__tile'), el.dataset.remove.split(' ')));
@@ -50,14 +49,14 @@ customElements.define(
       const opening = this.open !== id;
       this.open = opening ? id : '';
       this.adding = false;
-      this.render(opening ? `#cart__panel-close--${id}` : [`#cart__toggle--${id}`, `#cart__view--${id}`]);
+      this.render(opening ? at('panel-close', id) : [at('toggle', id), at('view', id)]);
     }
 
     async custom(id, finish) {
       const { catalog } = this.ctx;
       const p = catalog.product(id);
       this.adding = false;
-      this.render(`#cart__another--${id}`);
+      this.render(at('another', id));
       config.set(`cart-${id}`, { product: id, finish, custom: catalog.customStart(p) });
       (await import('../custom-size/custom-size.js')).open(`cart-${id}`);
     }
@@ -70,7 +69,7 @@ customElements.define(
         'animationend',
         () => {
           if (this.open === tile.dataset.product) this.open = '';
-          transition(() => cart.remove(...keys)).then(() => (neighbour?.querySelector('.cart__view') || this.$('.cart__browse')).focus({ preventScroll: true }));
+          transition(() => cart.remove(...keys)).updateCallbackDone.then(() => (neighbour?.querySelector('.cart__view') || this.$('.cart__browse')).focus({ preventScroll: true }));
         },
         { once: true, signal: this.signal },
       );
@@ -84,8 +83,7 @@ customElements.define(
       const groups = catalog.groups(cart.lines).map((g) => ({ ...g, level: stock.of(g.product) }));
       if (this.open && !groups.some((g) => g.product.id === this.open)) this.open = '';
 
-      const empty = groups.length === 0;
-      for (const el of this.$$('[data-when]')) el.hidden = (el.dataset.when === 'empty') !== empty;
+      this.showWhen(groups.length === 0 ? 'empty' : 'filled');
       const lines = groups.filter((g) => !isSoldOut(g)).flatMap((g) => g.lines);
       this.$('.cart__checkout').hidden = lines.length === 0;
       this.$('.cart__subtotal-label').textContent = i18n.t('cart.subtotal', { pieces: i18n.pieces(sum(lines, (l) => l.qty)) });

@@ -57,6 +57,7 @@
       "required": [
         "price",
         "weeks",
+        "stockedDays",
         "countries"
       ],
       "properties": {
@@ -74,6 +75,16 @@
           "minItems": 2,
           "maxItems": 2,
           "description": "made-to-order lead time range in weeks"
+        },
+        "stockedDays": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "delivery time range in working days of a product in stock"
         },
         "countries": {
           "type": "array",

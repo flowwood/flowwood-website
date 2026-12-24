@@ -49,11 +49,8 @@
 }
 .brand__statement { flex: 1 1 420px; max-width: 1100px; font-size: clamp(24px, 2.6vw, 42px); line-height: 1.25; letter-spacing: -0.025em; }
 .brand__highlight { text-decoration: underline 2px var(--c-brand); text-underline-offset: 0.18em; text-decoration-skip-ink: auto; }
-.brand__signature { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-left: auto; }
-.brand__signature-mark {
-  height: clamp(110px, 9vw, 150px); background: var(--c-ink);
-  -webkit-mask: var(--signature) center / contain no-repeat; mask: var(--signature) center / contain no-repeat;
-}
+.brand__signature { flex: none; margin-left: auto; }
+.brand__signature-mark { height: clamp(110px, 9vw, 150px); background: var(--c-ink); }
 .brand__founder {
   white-space: nowrap; color: var(--c-subtle); font-size: 13px;
 }

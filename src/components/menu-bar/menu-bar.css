@@ -19,7 +19,7 @@
 .menu-bar__nav {
   --nav-gap: clamp(16px, 1.8vw, 32px);
   display: flex; align-items: stretch; align-self: stretch; min-width: 0;
-  margin-inline: calc(var(--nav-gap) / -2); overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  margin-inline: calc(var(--nav-gap) / -2); white-space: nowrap;
 }
 .menu-bar__nav { --fade-start: 0px; --fade-end: 0px; }
 .menu-bar__nav[data-more~='start'] { --fade-start: 28px; }

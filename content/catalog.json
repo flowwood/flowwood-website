@@ -24,6 +24,10 @@
       4,
       5
     ],
+    "stockedDays": [
+      2,
+      4
+    ],
     "countries": [
       {
         "code": "BE",

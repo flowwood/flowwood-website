@@ -1,8 +1,9 @@
 import { FwElement, page } from '../../js/element.js';
 import { config } from '../../js/store.js';
+import { bem } from '../../js/bem.js';
 
-const DEEP = /^#hero__slide--(.+)$/;
-const editable = (el) => el?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+const b = bem('hero');
+const reflected = (on) => (on ? 'true' : null);
 
 customElements.define(
   'fw-hero',
@@ -18,15 +19,7 @@ customElements.define(
       this.on('click', '.hero__thumb', (e, el) => this.go(Number(el.dataset.index)));
       this.on('animationend', '.hero__progress', (e) => e.animationName === 'hero-progress' && this.go(this.active + 1));
 
-      document.addEventListener(
-        'keydown',
-        (e) => {
-          if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || editable(e.target) || document.querySelector('dialog[open]')) return;
-          if (e.key === 'ArrowRight') this.go(this.active + 1);
-          else if (e.key === 'ArrowLeft') this.go(this.active - 1);
-        },
-        { signal: this.signal },
-      );
+      this.arrowKeys(this, (step) => this.go(this.active + step));
 
       const deepLink = () => this.deepLink();
       addEventListener('hashchange', deepLink, { signal: this.signal });
@@ -45,21 +38,19 @@ customElements.define(
       const len = this.slides.length;
       const i = ((n % len) + len) % len;
       if (i === this.active) return;
-      const set = (el, name, on) => (on ? el.setAttribute(name, 'true') : el.removeAttribute(name));
       this.dataset.active = String(i);
       this.dataset.tone = this.slides[i].classList.contains('hero__slide--dark') ? 'dark' : 'light';
-      this.slides.forEach((el, k) => set(el, 'aria-hidden', k !== i));
+      this.slides.forEach((el, k) => (el.ariaHidden = reflected(k !== i)));
       this.panels.forEach((el, k) => {
-        set(el, 'aria-hidden', k !== i);
+        el.ariaHidden = reflected(k !== i);
         el.inert = k !== i;
       });
-      this.thumbs.forEach((el, k) => set(el, 'aria-current', k === i));
+      this.thumbs.forEach((el, k) => (el.ariaCurrent = reflected(k === i)));
       this.counter.textContent = `${String(i + 1).padStart(2, '0')} / ${String(this.slides.length).padStart(2, '0')}`;
     }
 
     deepLink() {
-      const id = location.hash.match(DEEP)?.[1];
-      const i = this.ids.indexOf(id);
+      const i = this.ids.findIndex((id) => location.hash === `#${b.id('slide', id)}`);
       if (i < 0) return;
       this.dataset.paused = '';
       this.go(i);

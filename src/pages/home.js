@@ -2,10 +2,12 @@ import { hero, heroPhoto } from '../components/hero/hero.template.js';
 import { collection } from '../components/collection/collection.template.js';
 import { brand, samples } from '../components/brand/brand.template.js';
 import { process } from '../components/process/process.template.js';
+import { organization, webSite } from '../layout.js';
 
 export default {
   route: 'home',
   customSize: true,
+  jsonLd: (ctx) => [organization(ctx), webSite(ctx)],
   lcp({ site, catalog }) {
     const [first] = site.home.hero.products;
     return first ? heroPhoto(catalog.product(first)) : undefined;

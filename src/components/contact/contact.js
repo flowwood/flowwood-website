@@ -46,12 +46,12 @@ customElements.define(
 
     challenge() {
       this.rendering ??= loadTurnstile()
-        .then((turnstile) => this.render(turnstile))
+        .then((turnstile) => this.mountChallenge(turnstile))
         .catch(() => (this.rendering = null));
       return this.rendering;
     }
 
-    render(turnstile) {
+    mountChallenge(turnstile) {
       if (!this.isConnected) return;
       this.widget = turnstile.render(this.$('.contact__challenge'), {
         sitekey: this.dataset.turnstile,

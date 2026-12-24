@@ -10,6 +10,7 @@
 }
 .footer__links { display: flex; gap: 28px; flex-wrap: wrap; align-items: center; }
 .footer__link:hover { color: var(--c-paper); }
+.footer__address { font-style: normal; }
 .footer__socials { display: flex; gap: 8px; margin-left: auto; }
 .footer__social {
   display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;

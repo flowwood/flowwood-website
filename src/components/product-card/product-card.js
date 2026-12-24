@@ -1,7 +1,8 @@
 import { FwElement, page } from '../../js/element.js';
-import { bem, esc } from '../../js/bem.js';
 import { cart, config, stock } from '../../js/store.js';
-import { describe } from '../../js/catalog.js';
+import { describe, productOfKey } from '../../js/catalog.js';
+import { fill } from '../../js/i18n.js';
+import { productCardOthers } from './product-card.template.js';
 
 const LOW_STOCK = 3;
 
@@ -15,9 +16,18 @@ customElements.define(
       this.on('click', '[data-line]', (e, el) => this.pickLine(el.dataset.line));
       addEventListener('config:change', (e) => e.detail.id === id && this.reflect(e.detail.value), { signal: this.signal });
       addEventListener('cart:change', () => this.hasCartLines() && this.current().then((c) => this.reflect(c)), { signal: this.signal });
+      this.on('pointerover', null, (e) => e.pointerType === 'mouse' && this.showAltImage());
+      this.on('focusin', '.product-card__media', () => this.showAltImage());
       if (this.$('.product-card__stock')) this.showStock();
       if (config.get(id)) this.reflect(config.get(id));
       else if (this.hasCartLines()) this.current().then((c) => this.reflect(c));
+    }
+
+    showAltImage() {
+      const alt = this.$('.product-card__alt-image[data-src]');
+      if (!alt) return;
+      alt.src = alt.dataset.src;
+      delete alt.dataset.src;
     }
 
     showStock() {
@@ -25,7 +35,7 @@ customElements.define(
       const show = () => {
         const level = stock.of({ id: this.dataset.product, stocked: true });
         line.hidden = !(level > 0 && level <= LOW_STOCK);
-        if (!line.hidden) line.textContent = line.dataset.label.replace('{count}', level);
+        if (!line.hidden) line.textContent = fill(line.dataset.label, { count: level });
       };
       addEventListener('stock:change', show, { signal: this.signal });
       show();
@@ -33,7 +43,7 @@ customElements.define(
     }
 
     hasCartLines() {
-      return Boolean(this.$('.product-card__elsewhere')) && Object.keys(cart.lines).some((key) => key.split(':')[0] === this.dataset.product);
+      return Boolean(this.$('.product-card__elsewhere')) && Object.keys(cart.lines).some((key) => productOfKey(key) === this.dataset.product);
     }
 
     async current() {
@@ -66,7 +76,8 @@ customElements.define(
       this.$('.product-card__price').textContent = i18n.money(catalog.price(c));
       for (const el of this.$$('[data-height]')) el.ariaPressed = String(c.custom ? el.dataset.height === 'custom' : Number(el.dataset.height) === c.height);
       for (const el of this.$$('[data-finish]')) el.ariaPressed = String(el.dataset.finish === c.finish);
-      this.$('fw-cart-control').dataset.key = catalog.lineKey(c);
+      const control = this.$('fw-cart-control');
+      if (control) control.dataset.key = catalog.lineKey(c);
       this.markCart(catalog, i18n, c);
     }
 
@@ -84,20 +95,18 @@ customElements.define(
       if (many) jump.setAttribute('popovertarget', list.id);
       if (many) delete jump.dataset.line;
       else if (others.length) jump.dataset.line = others[0].key;
-      this.$('.product-card__jump-text').textContent = many
-        ? i18n.t('productCard.alsoInCartMany', { count: others.length })
-        : others.length ? i18n.t('productCard.alsoInCart', { item: this.otherItem(catalog, i18n, c, others[0]) }) : '';
-      this.$('.product-card__others-list').innerHTML = many ? others.map((l) => this.otherOption(catalog, i18n, l)).join('') : '';
+      this.$('.product-card__jump-text').textContent = this.jumpText(catalog, i18n, c, others);
+      this.$('.product-card__others-list').innerHTML = many ? productCardOthers({ catalog, i18n }, this.dataset.instance, others) : '';
       if (!many && list.matches(':popover-open')) list.hidePopover();
       const hadFocus = elsewhere.contains(document.activeElement);
       elsewhere.hidden = others.length === 0;
       if (hadFocus && elsewhere.hidden) this.$('[data-height][aria-pressed="true"]')?.focus();
     }
 
-    otherOption(catalog, i18n, line) {
-      const b = bem('product-card', this.id.replace(/^product-card--/, ''));
-      const d = describe(catalog, i18n, line.config);
-      return `<button ${b('other', { key: line.key, cls: 'popover__option' })} type="button" data-line="${esc(line.key)}"><span ${b('other-name', { key: line.key })}>${esc(d.finish)}, ${esc(d.size)}</span><span ${b('other-qty', { key: line.key })}>×${line.qty}</span></button>`;
+    jumpText(catalog, i18n, c, others) {
+      if (others.length > 1) return i18n.t('productCard.alsoInCartMany', { count: others.length });
+      if (!others.length) return '';
+      return i18n.t('productCard.alsoInCart', { item: this.otherItem(catalog, i18n, c, others[0]) });
     }
 
     async pickLine(key) {

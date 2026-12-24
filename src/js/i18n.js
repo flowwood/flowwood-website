@@ -1,10 +1,14 @@
+import { esc } from './bem.js';
+
 export const LOCALE_STORAGE_KEY = 'fw:locale';
+
+export const fill = (text, vars) => String(text).replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
+
+const fillEach = (v, vars) => (Array.isArray(v) ? v.map((s) => fill(s, vars)) : fill(v, vars));
 
 export function createI18n(site, locale) {
   const loc = (v) => (v && typeof v === 'object' && !Array.isArray(v) && locale in v ? v[locale] : v);
-  const fillOne = (s, vars) => String(s).replace(/\{(\w+)\}/g, (_, k) => (k in vars ? vars[k] : `{${k}}`));
-  const fill = (v, vars) => (!vars ? v : Array.isArray(v) ? v.map((s) => fillOne(s, vars)) : fillOne(v, vars));
-  const text = (v, vars) => fill(loc(v), vars);
+  const text = (v, vars) => (vars ? fillEach(loc(v), vars) : loc(v));
   const lang = site.locales[locale].lang;
   const lookup = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), site.ui);
   const wholeEuros = new Intl.NumberFormat(site.locales[locale].numberFormat, { maximumFractionDigits: 2 });
@@ -12,18 +16,22 @@ export function createI18n(site, locale) {
 
   const url = (route, to = locale, item = '') => {
     const s = site.routes[route][to];
-    return `${site.basePath || ''}/${to}/${s ? `${s}/` : ''}${item ? `${item}/` : ''}`;
+    const slug = item && typeof item === 'object' ? item[to] : item;
+    return `${site.basePath || ''}/${to}/${s ? `${s}/` : ''}${slug ? `${slug}/` : ''}`;
+  };
+
+  const t = (key, vars) => {
+    const v = lookup(key);
+    if (loc(v) == null) throw new Error(`i18n: missing ui.${key} (${locale})`);
+    return text(v, vars);
   };
 
   return {
     locale,
     loc,
     text,
-    t(key, vars) {
-      const v = lookup(key);
-      if (loc(v) == null) throw new Error(`i18n: missing ui.${key} (${locale})`);
-      return text(v, vars);
-    },
+    t,
+    html: (key, fragments) => fill(esc(t(key)), fragments),
     countries(list) {
       const names = new Intl.DisplayNames([lang], { type: 'region' });
       return new Intl.ListFormat(lang, { type: 'conjunction' }).format(list.map((c) => loc(c.name) ?? names.of(c.code)));

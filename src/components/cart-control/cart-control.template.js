@@ -1,6 +1,6 @@
 import { bem, esc } from '../../js/bem.js';
 
-export function cartControl({ i18n }, { key, name, instance, variant = 'card', qty = 0, stocked = false }) {
+export function cartControl({ i18n }, { key, name, instance, variant = 'card', qty = 0, stocked = false, compact = false }) {
   const b = bem('cart-control', instance);
   const t = (k) => esc(i18n.t(`cartControl.${k}`, { name }));
   const canAdd = variant === 'card' || variant === 'hero' || variant === 'detail';
@@ -9,7 +9,8 @@ export function cartControl({ i18n }, { key, name, instance, variant = 'card', q
   const min = canAdd ? '' : ` data-min="${variant === 'row' ? 1 : 0}"`;
   const step = canAdd ? 'stepper__button hit' : 'stepper__button';
   const stockData = !stocked ? '' : ` data-stocked data-label-sold-out="${esc(i18n.t('common.soldOut'))}" data-label-sold-out-named="${t('soldOutNamed')}"`;
-  return `<fw-cart-control ${b('', { mods: { [variant]: true, addable: canAdd } })} data-key="${esc(key)}"${min} data-label-less="${t('oneLess')}" data-label-remove="${t('remove')}"${stockData}>
+  return `<fw-cart-control ${b('', { mods: { [variant]: true, addable: canAdd, compact } })} data-key="${esc(key)}"${min}
+  data-label-less="${t('oneLess')}" data-label-remove="${t('remove')}"${stockData}>
   ${canAdd ? `<button ${b('add', { cls: 'link hit' })} type="button" aria-label="${t('addNamed')}"${stocked ? ' disabled' : ''}${qty ? ' hidden' : ''}>${addLabel}</button>` : ''}
   <div ${b('stepper', { cls: 'stepper' })}${canAdd && !qty ? ' hidden' : ''}>
     ${canAdd ? `<span ${b('in-cart')}>${t('inCart')}</span>` : ''}
